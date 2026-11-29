@@ -71,8 +71,8 @@ In the sidebar or in Analytical Mode, type a search and press **Enter**:
 | Charts and motion | Plotly.js, anime.js |
 | Search | Our own typo-tolerant search engine (`src/searcher.ts`) |
 | Grade data | Official UTSA grade distributions, obtained straight from the university through a public records request |
-| Syllabi, evaluations, and reviews | Simple Syllabus, Bluebook, and Rate My Professors, gathered with the collectors in `data_collectors/` |
-| Data pipeline | Python (`combine_data.py`) merges all four sources into one file |
+| Syllabi, evaluations, and reviews | Simple Syllabus, Bluebook, and Rate My Professors, gathered with the collectors in `pipeline/collectors/` |
+| Data pipeline | Python (`pipeline/combine_data.py`) merges all four sources into one file |
 
 ### Where the grade data comes from
 
@@ -130,13 +130,23 @@ npm run build
 
 `npm run dev` opens the sidebar as a normal web page with hot reload. The RowdySearch columns and tab only appear once the extension is loaded in Chrome.
 
+Never edit `dist/` or `site/dist/` by hand. The build writes them, squeezed onto long lines, and overwrites them every time. The code to change is in `src/` (the extension) and `site/src/` (the website). For example, the website's privacy page is `site/src/pages/privacy.astro`.
+
+Before you commit, put the code in the project's layout (lines of 100 characters or less):
+
+```bash
+npm run format
+```
+
+`npm run format:check` only reports which files are off, without changing them. The settings are in `.prettierrc.json`.
+
 Try the searcher in the terminal:
 
 ```bash
-node searcher.ts "Darrn Meritz WRC"
+node tools/try_search.ts "Darrn Meritz WRC"
 ```
 
-Running a `.ts` file directly with `node` needs Node.js 22.18 or newer. On Node 22.6 through 22.17, add the flag: `node --experimental-strip-types searcher.ts "Darrn Meritz WRC"`.
+Running a `.ts` file directly with `node` needs Node.js 22.18 or newer. On Node 22.6 through 22.17, add the flag: `node --experimental-strip-types tools/try_search.ts "Darrn Meritz WRC"`.
 
 ### Testing
 
@@ -148,26 +158,26 @@ Checks that searches students actually type open the right page, using the real 
 
 ```bash
 npm run build
-.venv/bin/python tests/chaos.py
+.venv/bin/python tests/extension/chaos.py
 ```
 
 ```bash
-.venv/bin/python tests/accuracy.py
+.venv/bin/python tests/extension/accuracy.py
 ```
 
-The accuracy test. First it checks that `data/professors.json` holds exactly what the scrapers collected: every graded section with the same grade counts, and every Bluebook score. Then it opens the professor page, a class page, that course's page, and Analytical Mode for 40 random professors (plus a few always checked), reads every number on screen, and checks it against an answer worked out separately with exact fractions, so a rounding mistake or a number that differs between the sidebar and Analytical Mode fails the test (`--sample 200` for more professors).
+The accuracy test. First it checks that `data/professors.json` holds exactly what the collectors gathered: every graded section with the same grade counts, and every Bluebook score. Then it opens the professor page, a class page, that course's page, and Analytical Mode for 40 random professors (plus a few always checked), reads every number on screen, and checks it against an answer worked out separately with exact fractions, so a rounding mistake or a number that differs between the sidebar and Analytical Mode fails the test (`--sample 200` for more professors).
 
 The chaos test, in the spirit of Netflix's Chaos Monkey: it runs the built sidebar on a fake Schedule Planner page and breaks it on purpose. Files load slowly, fail, or arrive cut off; the professor data is corrupted; and pages, charts, and Analytical Mode crash. Each time, the sidebar must never go see-through or blank, must say what's wrong, and must come back once things work again, with reloading only as the last resort. After the fixed scenarios it runs 25 random "monkey" runs (`--monkey 100` for more, `--only <name>` for one scenario, `--headed` to watch). It needs Playwright's Chromium: `pip install -r requirements.txt`, then `playwright install chromium`.
 
 ### Updating the data
 
-1. For new semesters of grades, file a new public records request with UTSA (through the online portal on [utsa.edu/openrecords](https://www.utsa.edu/openrecords/), by email to PublicInfo@utsa.edu, or by mail to the Office of Legal Affairs) and add the spreadsheets they send to `grade_data/`.
-2. Run `python3 run_collectors.py` to collect grades, Rate My Professors, Simple Syllabus, and Bluebook into `data/raw_data/` (about 45 minutes).
-3. Run `python3 combine_data.py` to rebuild `data/professors.json`. It also writes `data/same_name_report.md`, a list of names that may be two different professors.
-4. Look over that report. If a name really is two people, add it to `data/professor_splits.json` (the report shows what to paste) and run `combine_data.py` again.
+1. For new semesters of grades, file a new public records request with UTSA (through the online portal on [utsa.edu/openrecords](https://www.utsa.edu/openrecords/), by email to PublicInfo@utsa.edu, or by mail to the Office of Legal Affairs) and add the spreadsheets they send to `data/grade_spreadsheets/`.
+2. Run `python3 pipeline/run_collectors.py` to collect the UTSA catalog, the college directories, grades, Rate My Professors, Simple Syllabus, and Bluebook into `data/raw_data/`.
+3. Run `python3 pipeline/combine_data.py` to rebuild `data/professors.json`. It also writes `data/same_name_report.md`, a list of names that may be two different professors.
+4. Look over that report. If a name really is two people, add it to `data/professor_splits.json` (the report shows what to paste) and run `pipeline/combine_data.py` again.
 5. Reload the extension. (No build needed: the sidebar reads the data file directly.)
 
-`combine_data.py` gives every professor a department from the grade spreadsheets, and gives a course its full title when the spreadsheets cut it off ("Quantitative Analysis for Acc" becomes "Quantitative Analysis for Accountants"). `tests/test_combine_data.py` checks both: `.venv/bin/python -m pytest tests/test_combine_data.py`.
+`combine_data.py` gives every professor a department from the grade spreadsheets, and gives a course its full title when the spreadsheets cut it off ("Quantitative Analysis for Acc" becomes "Quantitative Analysis for Accountants"). `tests/pipeline/` checks both: `.venv/bin/python -m pytest tests/pipeline`.
 
 ### How it fits together
 
@@ -204,24 +214,33 @@ RowdyLookup
 ├── tsconfig.json
 ├── tsconfig.app.json
 ├── tsconfig.node.json
-├── searcher.ts
-├── requirements.txt
-├── run_collectors.py   (runs every data collector)
-├── combine_data.py   (merges what they collected into data/professors.json)
+├── requirements.txt   (Python packages for the pipeline and the tests)
+├── pipeline   (the Python that makes the data)
+│   ├── run_collectors.py   (runs every data collector)
+│   ├── combine_data.py   (merges what they collected into data/professors.json)
+│   ├── course_titles.py   (picks each course's full title)
+│   ├── departments.py   (writes department names out in full)
+│   ├── professor_names.py   (matches one professor's name across sources)
+│   ├── same_names.py   (writes the report of names that may be two people)
+│   └── collectors
+│       ├── blue_book.py
+│       ├── common_format.py
+│       ├── grade_distribution.py
+│       ├── rmp.py
+│       └── simple_syllabus.py
 ├── data
-│   ├── professors.json   (what the sidebar reads)
+│   ├── professors.json   (what the sidebar and the website read)
+│   ├── professor_splits.json   (names confirmed to be two people, written by hand)
+│   ├── same_name_report.md   (written by combine_data.py)
+│   ├── grade_spreadsheets   (UTSA's grade distribution spreadsheets)
 │   └── raw_data   (what each collector saved)
 │       ├── bluebook_data.json
 │       ├── grade_distribution_data.json
 │       ├── rmp_data.json
 │       └── simple_syllabus_data.json
-├── data_collectors
-│   ├── blue_book.py
-│   ├── common_format.py
-│   ├── grade_distribution.py
-│   ├── rmp.py
-│   └── simple_syllabus.py
-├── grade_data   (UTSA's grade distribution spreadsheets)
+├── tools
+│   └── try_search.ts   (try the search from the terminal)
+├── site   (the website, rowdysearch.com)
 ├── dist   (built extension, committed on purpose)
 │   ├── background.js
 │   ├── content.js
@@ -243,7 +262,9 @@ RowdyLookup
 │       ├── icon-32.png
 │       └── icon-48.png
 ├── tests
-│   └── test_simple_syllabus.py
+│   ├── pipeline   (test_combine_data.py, test_simple_syllabus.py)
+│   ├── extension   (chaos.py, accuracy.py, search.test.ts)
+│   └── site   (site_chaos.py, site_accuracy.py, and the site's .test.ts files)
 └── src
     ├── App.tsx
     ├── background.ts
