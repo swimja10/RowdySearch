@@ -89,6 +89,26 @@ def current_code(course: str) -> str:
     return RENUMBERED.get(course, course)
 
 
+def former_codes(course: str, description: str) -> list[str]:
+    """The codes a course had before, from the "Formerly" notes in its catalog description:
+    "(Formerly CS 1723 and CS 2124. Credit can only ...)" -> ["CS 1723", "CS 2124"].
+
+    Only "Formerly" with a capital starts the course's own note. In lower case it's about
+    another course: "Prerequisite: CS 3843 (formerly CS 3844)".
+    """
+    old_codes: list[str] = []
+    # A note ends with its sentence. The next sentence often lists the same codes again.
+    for note in re.findall(r"Formerly ([^.);]*)", description):
+        # An old title, one topic of a topics course, and a range like "EES 5971-3" don't
+        # say which code this course had.
+        if "titled" in note.lower() or "Topic" in note or re.search(r"\d{4}-\d", note):
+            continue
+        for code in re.findall(r"\b[A-Z]{2,4} \d{4}\b", note):
+            if code != course and code not in old_codes:
+                old_codes.append(code)
+    return old_codes
+
+
 def split_cross_listed(course: str, section: str) -> list[tuple[str, str]]:
     """A cross-listed class as its separate courses: "AAS/AMS 2013/2043" with section "001/002"
     -> [("AAS 2013", "001"), ("AMS 2043", "002")]. When the parts don't line up, it's kept whole.
