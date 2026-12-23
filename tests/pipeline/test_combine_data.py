@@ -1,15 +1,20 @@
-"""Checks the parts of combine_data.py that choose titles, departments, and who a section belongs to.
+"""Checks the parts of combine_data.py that choose titles, departments, who a section belongs to,
+and a course's old codes.
 
     .venv/bin/python -m pytest tests/pipeline
 
-It uses small made-up data, so it runs in a moment and doesn't need the collected files.
+It uses small made-up data, and for the old codes real catalog descriptions copied in. So it runs
+in a moment and doesn't need the collected files.
 """
 
 from collections import Counter
 
 import pytest
 
-from combine_data import Combiner, main_department, split_cross_listed_title
+from combine_data import (
+    KEPT, MOVED, Combiner, former_codes, get_colleges, get_courses, get_moved_codes, main_department,
+    split_cross_listed_title, taught_numbers,
+)
 from course_titles import abbreviates, full_titles
 from same_names import find_same_names
 
@@ -31,6 +36,7 @@ def test_a_short_title_stands_for_its_long_one(short, long):
 
 
 @pytest.mark.parametrize("first, second", [
+    ("Private Instruction: Bass", "Private Instruction: Bassoon"),  # two instruments
     ("Calculus I", "Calculus II"),  # a number is never short for another
     ("Freshman Composition II", "Freshman Composition II (HON)"),  # honors is its own title
     ("Analysis of Algorithms", "Design and Analysis of Algorithms"),  # it leaves out a real word
@@ -192,3 +198,306 @@ def test_bluebook_and_simple_syllabus_are_signs_too():
     assert find_same_names(grades, {}, {}) == []
     assert find_same_names(grades, bluebook, {})[0]["clues"] == 1
     assert find_same_names(grades, bluebook, syllabi)[0]["clues"] == 2
+
+# ---------------------------------------------------------------- old course codes
+
+# Descriptions from catalog_data.json, word for word.
+CS_2123 = (
+    "Prerequisite: CS 2113. Abstract data structures (stacks, queues, lists, trees), recursion, sorting, and searching. "
+    "Implementation of data structures using explicit memory management and introduction to abstract data type design "
+    "and encapsulation. The course includes 3 hours of lecture per week. (Formerly CS 1723 and CS 2124. Credit can only "
+    "be earned for one of the following courses: CS 2124, CS 1723, or CS 2123.) Generally offered: Fall, Spring, Summer. "
+    "Generally Scheduled Location: Main Campus, Internet. Course Fees: DL01 $75; IUCA $45; LTAI $40.83."
+)
+ISC_2053 = (
+    "This course introduces several fundamental programming constructs and practices, including logic, algorithms, "
+    "pseudocode, syntax, and code readability. Control structures, arithmetic and logical operators, functions, "
+    "arrays/lists, regular expressions, classes/objects, integrated development environments, and exception handling "
+    "are covered in this course. The emphasis will be on building problem-solving and coding skills that apply to any "
+    'language. (Formerly titled "Programming Languages I with Scripting." Formerly IS 2053. Credit cannot be earned '
+    "for both IS 2053 and ISC 2053.) Generally Scheduled Location: Main Campus, Online/Internet. Course Fees: DL01 $75; "
+    "LTAI $40.83."
+)
+RFD_4763 = (
+    "Prerequisite: MKT 3013. Focuses on the processes involved in professionally marketing and selling real estate. "
+    "Emphasis is on integrating the four elements of a marketing mix—promotion, place, product, and price—and showing "
+    "how they are used within the real estate industry to create marketing strategies. Formerly MKT 4763, credit "
+    "cannot be earned for both MKT 4763 and RFD 4763. This course has Differential Tuition."
+)
+CS_3733 = (
+    "Prerequisite: CS 3423, CS 3443, and CS 3843 (formerly CS 3844). An introduction to the functions and major "
+    "techniques of a modern multiprogramming operating system. Includes exposure to the fundamentals of processor "
+    "management, process synchronization, memory management, and peripheral management. Generally offered: Fall, "
+    "Spring. Generally Scheduled Location: Main Campus, Internet. This course has Differential Tuition. Course Fee: "
+    "IUCA $45; DL01 $75."
+)
+EE_5113 = (
+    "Prerequisite: Graduate standing or consent of instructor. VLSI Circuit Design, CMOS technology and device "
+    "modeling, structured digital circuits, VLSI systems; computer-aided design tools, placement, routing, extraction, "
+    "design rule checking, graphic editors, simulation, verification, minimization, silicon compilation, test pattern "
+    "generation, theory for design automation, and chip design. (Formerly EE 5323 Topic 1: VLSI I. Credit cannot be "
+    "earned for both EE 5113 and EE 5323 VLSI I.) This course has Differential Tuition."
+)
+ES_5973 = (
+    "Prerequisite: Graduate standing and permission in writing (form available) from the instructor and the student’s "
+    "Graduate Advisor of Record. The directed research course may involve a laboratory, field-based, or theoretical "
+    "problem. May be repeated for credit, but not more than 3 hours, regardless of discipline, will apply to the "
+    "Master’s degree. (Formerly EES 5971-3.) This course has Differential Tuition. Course Fee: GS01 $90."
+)
+ENG_5763 = "Critical study of poetry, prose, and drama of Latina/o writers. Course Fee: GL01 $90."
+
+
+def test_a_formerly_note_gives_the_old_codes():
+    assert former_codes("CS 2123", CS_2123) == ["CS 1723", "CS 2124"]  # not the codes in the next sentence
+
+
+def test_an_old_title_is_not_an_old_code():
+    assert former_codes("ISC 2053", ISC_2053) == ["IS 2053"]
+
+
+def test_a_course_is_never_its_own_old_code():
+    assert former_codes("RFD 4763", RFD_4763) == ["MKT 4763"]  # its note ends in a comma, not a full stop
+
+
+def test_the_old_code_of_a_prerequisite_belongs_to_the_prerequisite():
+    assert former_codes("CS 3733", CS_3733) == []  # CS 3844 was CS 3843's code
+
+
+def test_a_topic_of_a_topics_course_is_not_an_old_code():
+    assert former_codes("EE 5113", EE_5113) == []
+
+
+def test_a_range_of_codes_is_not_read():
+    assert former_codes("ES 5973", ES_5973) == []
+
+
+def test_a_description_with_no_note_has_no_old_codes():
+    assert former_codes("ENG 5763", ENG_5763) == []
+
+# ---------------------------------------------------------------- filing sections under today's code
+
+
+def catalog(*courses):
+    return {"A college": {"subjects": {"ANY": {"courses": {
+        code: {"title": title, "description": note} for code, title, note in courses
+    }}}}}
+
+
+# Real courses, with only the note from each description.
+CATALOG = catalog(
+    ("NDRB 1033", "Drugs and Society", "Formerly BIO 1033. Credit cannot be earned for both NDRB 1033 and BIO 1033."),
+    ("CPE 2583", "Microcomputer Systems I", "(Formerly EE 3463. Same as EE 2583.)"),
+    ("EE 2583", "Microcomputer Systems I", "(Formerly EE 3463. Same as CPE 2583.)"),
+    ("POL 2703", "Scope and Methods", ""),
+    ("POL 3803", "Scope and Methods", "(Formerly POL 2703. Credit cannot be earned for both POL 3803 and POL 2703.)"),
+    ("FMS 2043", "Basics of Screenwriting", "(Same as HUM 2043.)"),
+    ("FMS 4023", "Topics in Screenwriting", ""),
+    ("ISE 3653", "Operations Research I", "(Same as ME 3273. Credit cannot be earned for both ME 3273 and ISE 3653.)"),
+    ("CME 2303", "Transport Phenomena I", "(Credit cannot be earned for both CME 2303 and CME 3303.)"),
+    ("CS 6273", "Parallel Algorithms", ""),
+    ("MSC 3014", "Training Management and the Warfighting Functions", ""),
+    ("GEO 4963", "Internship", ""),
+    ("GEO 4883", "Petroleum Geology", ""),
+    ("BIO 3213", "Animal Behavior", "(Formerly NDRB 3213.)"),
+    ("BIO 4913", "Independent Study", ""),
+    ("IS 5143", "Information Technology", ""),
+)
+
+
+def combined(*taught):
+    """A Combiner with one professor's graded sections, given as (code, title, students)."""
+    combiner = Combiner(catalog=CATALOG)
+    combiner.add_grades({"Smith, Jennifer": {"courses": {
+        code: {"title": title, "sections": [{**section("Fall 2022", "001", "Biology"), "grades": {"A": students}}]}
+        for code, title, students in taught
+    }}})
+    return combiner
+
+
+def filed(combiner):
+    """Where the professor's sections are, as {code: [(old code, students)]}."""
+    return {
+        code: [(each.get("oldCode"), each["grades"]["A"]) for each in course["semesters"]["Fall 2022"]]
+        for code, course in combiner.professors["Jennifer Smith"]["courses"].items()
+    }
+
+
+def test_an_old_and_a_new_section_with_the_same_number_are_both_kept():
+    combiner = combined(("BIO 1033", "Drugs and Society", 116), ("NDRB 1033", "Drugs and Society", 4))
+    assert filed(combiner) == {"NDRB 1033": [("BIO 1033", 116), (None, 4)]}
+
+
+def test_a_course_that_became_two_is_under_both():
+    combiner = combined(("EE 3463", "Microcomputer Systems I", 30))
+    assert filed(combiner) == {"CPE 2583": [("EE 3463", 30)], "EE 2583": [("EE 3463", 30)]}
+    assert len(combiner.sections) == 1
+
+
+def test_a_renamed_subject_moves_every_course():
+    # Even one the catalog still has under the old name.
+    assert filed(combined(("IS 5143", "Information Technology", 20))) == {"ISC 5143": [("IS 5143", 20)]}
+
+
+def test_a_course_gone_before_its_subject_was_renamed_stays_put():
+    assert filed(combined(("IS 3453", "Networking Fundamentals", 20))) == {"IS 3453": [(None, 20)]}
+
+
+def test_a_review_can_name_the_old_number():
+    combiner = combined(("POL 2703", "Scope and Methods", 5))
+    assert taught_numbers(combiner.professors["Jennifer Smith"]) == {"2703", "3803"}
+
+
+def test_bluebook_finds_the_professor_of_a_course_with_a_new_code():
+    combiner = Combiner({"Jennifer Smith": {"Biologist": ["Biology"], "Programmer": ["Computing"]}}, CATALOG)
+    combiner.add_grades({"Smith, Jennifer": {"courses": {
+        "BIO 1203": {"title": "Biosciences I", "sections": [section("Fall 2022", "001", "Biology")]},
+        "IS 5143": {"title": "Information Technology", "sections": [section("Fall 2022", "001", "Computing")]},
+    }}})
+    combiner.add_bluebook({"Smith, Jennifer A": {"courses": {"IS 5143": {"title": "Information Technology", "sections": [
+        {"term": "Fall 2026", "section": "001", "instructorEvaluation": 4.5, "courseEvaluation": 4.4},
+    ]}}}})
+    assert set(combiner.professors["Programmer"]["courses"]["ISC 5143"]["semesters"]) == {"Fall 2022", "Fall 2026"}
+
+
+@pytest.mark.parametrize("code, title, could_be", [
+    ("EE 3463", "Microcomputer Systems I", "CPE 2583 Microcomputer Systems I or EE 2583 Microcomputer Systems I"),
+    ("POL 2703", "Scope and Methods", "POL 3803 Scope and Methods"),  # the catalog still has it too
+    # No "Formerly" note names these.
+    ("ME 3273", "Operations Research", "ISE 3653 Operations Research I"),  # "Same as"
+    ("CME 3303", "Transport", "CME 2303 Transport Phenomena I"),  # "Credit cannot be earned for both"
+    ("HUM 4023", "Topics:Writing forTV/Streaming", "FMS 4023 Topics in Screenwriting"),  # other HUM courses moved to FMS
+    ("CS 6253", "Parallel Algorithms", "CS 6273 Parallel Algorithms"),  # the same title and subject
+    ("MSC 3013", "Train Mgmt Warfighting Funct", "MSC 3014 Training Management and the Warfighting Functions"),
+])
+def test_an_unsettled_code_is_listed_and_stays_put(monkeypatch, code, title, could_be):
+    assert combined((code, title, 5)).unsettled_codes() == []  # it's in MOVED
+
+    monkeypatch.delitem(MOVED, code)
+    combiner = combined((code, title, 5))
+    assert filed(combiner) == {code: [(None, 5)]}
+    assert combiner.unsettled_codes() == [f"{code} {title} (1 sections): {could_be}?"]
+
+
+@pytest.mark.parametrize("code, title", [
+    ("ART 4963", "Internship"),  # GEO 4963 has the title, but it's another subject
+    ("GEO 5303", "Petroleum Geology"),  # GEO 4883 has the title, but it's the undergraduate course
+    ("NDRB 4913", "Independent Study"),  # BIO 4913 has the number, but only one NDRB course moved to BIO
+])
+def test_a_course_that_is_only_a_bit_alike_is_not_listed(code, title):
+    assert combined((code, title, 5)).unsettled_codes() == []
+
+
+def test_no_code_is_in_both_lists():
+    assert not KEPT & set(MOVED)
+
+# ---------------------------------------------------------------- the catalog's courses and colleges
+
+
+def listed(title, note=""):
+    """A course as catalog_data.json has it."""
+    return {
+        "title": title, "credit_hours": 3, "lecture_hours": 3, "lab_hours": 0, "transfer_number": None,
+        "description": note,
+    }
+
+
+BUSINESS = "Carlos Alvarez College of Business"
+COMPUTING = "College of AI, Cyber and Computing"
+ENGINEERING = "Klesse College of Engineering and Integrated Design"
+DA = {"name": "Data Analytics", "courses": {"DA 6213": listed("Data-Driven Decision Making and Design")}}
+
+# Real courses in their real places. The descriptions are cut down to the note, except CS 2123's.
+COLLEGES = {
+    BUSINESS: {
+        "subjects": {"DA": DA},
+        "departments": {
+            "Department of Management": {"subjects": {"MGT": {"name": "Management", "courses": {
+                "MGT 4143": listed("Introduction to Project Management", "(Formerly MOT 4143 and MS 4333.)"),
+            }}}},
+            "Department of Operations and Analytics": {"subjects": {"SCM": {"name": "Supply Chain Management", "courses": {
+                "SCM 4333": listed("Project Management", "(Formerly MS 4333.)"),
+            }}}},
+        },
+    },
+    COMPUTING: {
+        "subjects": {},
+        "departments": {
+            "Department of Computer Science": {"subjects": {"CS": {"name": "Computer Science", "courses": {
+                "CS 2123": {**listed("Data Structures", CS_2123), "transfer_number": "COSC 2336"},
+            }}}},
+            "Department of Information Systems and Cybersecurity": {"subjects": {"IS": {
+                "name": "Information Systems", "courses": {"IS 5143": listed("Information Technology")},
+            }}},
+            "Department of Statistics and Data Science": {"subjects": {"DA": DA}},
+        },
+    },
+    ENGINEERING: {
+        "subjects": {"EGR": {"name": "Engineering", "courses": {"EGR 1403": listed("Technical Communication")}}},
+        "departments": {},
+    },
+    "College of Liberal and Fine Arts": {
+        "subjects": {},
+        "departments": {
+            "Interdisciplinary School for Engagement in Humanities and Social Sciences": {"subjects": {"FMS": {
+                "name": "Film and Media Studies", "courses": {"FMS 2043": listed("Basics of Screenwriting")},
+            }}},
+        },
+    },
+}
+
+
+def course_list(*taught):
+    """The course list, when one professor has a graded section of each of these (code, title)."""
+    combiner = Combiner(catalog=COLLEGES)
+    combiner.add_grades({"Smith, Jennifer": {"courses": {
+        code: {"title": title, "sections": [section("Fall 2022", "001", "Biology")]} for code, title in taught
+    }}})
+    return get_courses(COLLEGES, combiner.codes, get_moved_codes(combiner))
+
+
+def test_a_course_has_what_the_catalog_says():
+    assert course_list()["CS 2123"] == {
+        "title": "Data Structures",
+        "subject": "Computer Science",
+        "creditHours": 3,
+        "lectureHours": 3,
+        "labHours": 0,
+        "transferNumber": "COSC 2336",
+        "description": CS_2123,
+        "formerCodes": ["CS 1723", "CS 2124"],
+        "homes": [{"college": COMPUTING, "department": "Department of Computer Science"}],
+    }
+
+
+def test_a_course_only_a_college_lists_has_no_department():
+    assert course_list()["EGR 1403"]["homes"] == [{"college": ENGINEERING, "department": None}]
+
+
+def test_a_course_in_two_places_has_both():
+    assert course_list()["DA 6213"]["homes"] == [
+        {"college": BUSINESS, "department": None},
+        {"college": COMPUTING, "department": "Department of Statistics and Data Science"},
+    ]
+
+
+def test_an_old_code_no_note_names_is_added():
+    assert course_list(("HUM 2043", "Basics of Screenwriting"))["FMS 2043"]["formerCodes"] == ["HUM 2043"]
+
+
+def test_an_old_code_filed_under_another_course_is_left_out():
+    courses = course_list(("MS 4333", "Project Management"))
+    assert courses["SCM 4333"]["formerCodes"] == ["MS 4333"]
+    assert courses["MGT 4143"]["formerCodes"] == ["MOT 4143"]
+
+
+def test_a_course_is_listed_under_its_subjects_new_name():
+    courses = course_list()
+    assert "IS 5143" not in courses
+    assert courses["ISC 5143"]["formerCodes"] == ["IS 5143"]
+
+
+def test_a_college_has_the_names_of_its_departments():
+    assert get_colleges(COLLEGES)[BUSINESS] == {
+        "departments": ["Department of Management", "Department of Operations and Analytics"],
+    }
+    assert get_colleges(COLLEGES)[ENGINEERING] == {"departments": []}

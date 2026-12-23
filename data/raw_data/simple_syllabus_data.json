@@ -64,6 +64,41 @@
             }
         }
     },
+    "d6fde7bb-c08d-40d2-9633-55aee2448149": {
+        "name": "Heriberto Palacio III",
+        "courses": {
+            "AAS 2013": {
+                "title": "Introduction to African American Studies",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "004",
+                        "syllabusCode": "3k7pyxp77"
+                    },
+                    {
+                        "term": "Spring 2026",
+                        "section": "003",
+                        "syllabusCode": "pa6v24lch"
+                    },
+                    {
+                        "term": "Fall 2025",
+                        "section": "004",
+                        "syllabusCode": "vwetz8zwf"
+                    },
+                    {
+                        "term": "Spring 2025",
+                        "section": "004",
+                        "syllabusCode": "e3vit1uu1"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "003",
+                        "syllabusCode": "2nzme72jv"
+                    }
+                ]
+            }
+        }
+    },
     "96f353dd-dfb0-4922-81ee-97c7aa662763": {
         "name": "Daniele Dixon",
         "courses": {
@@ -10414,81 +10449,6 @@
             }
         }
     },
-    "25119771-0103-4db2-a38b-0c8cbe60a955": {
-        "name": "Sue Pemberton-Haugh",
-        "courses": {
-            "ARC 5913": {
-                "title": "Introduction to Construction Materials and Concepts",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "901",
-                        "syllabusCode": "hzyw8zhe8"
-                    },
-                    {
-                        "term": "Fall 2025",
-                        "section": "001",
-                        "syllabusCode": "iexopfg8r"
-                    }
-                ]
-            },
-            "ARC 6413": {
-                "title": "Sustainable Preservation Technology",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "901",
-                        "syllabusCode": "0me9cre8s"
-                    },
-                    {
-                        "term": "Spring 2025",
-                        "section": "901",
-                        "syllabusCode": "2rir29cw1"
-                    }
-                ]
-            },
-            "ARC 6953": {
-                "title": "Independent Study",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "901",
-                        "syllabusCode": "l4uhfncbj"
-                    }
-                ]
-            },
-            "ARC/ARC 6126/6146": {
-                "title": "Advanced Design Studio ; Advanced Technical Studio",
-                "sections": [
-                    {
-                        "term": "Fall 2025",
-                        "section": "904/901",
-                        "syllabusCode": "kuovm6v5c"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "904/902",
-                        "syllabusCode": "kr9pt6f4w"
-                    }
-                ]
-            },
-            "ARC/CSM 5913/2113": {
-                "title": "Introduction to Construction Materials and Concepts ; Construction Materials and Methods",
-                "sections": [
-                    {
-                        "term": "Fall 2024",
-                        "section": "001/002",
-                        "syllabusCode": "dj0ea094r"
-                    },
-                    {
-                        "term": "Spring 2024",
-                        "section": "901/001",
-                        "syllabusCode": "i6lw38x27"
-                    }
-                ]
-            }
-        }
-    },
     "820b5eea-7c16-479d-9dfe-c8a7ad76e5d2": {
         "name": "Ian Caine",
         "courses": {
@@ -16934,6 +16894,66 @@
             }
         }
     },
+    "618beb67-224a-43ae-b08c-29358c46e490": {
+        "name": "Alpha Martinez-Suarez",
+        "courses": {
+            "BBL 3133": {
+                "title": "Language Development in Bilinguals",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "902",
+                        "syllabusCode": "atg4y67tw"
+                    },
+                    {
+                        "term": "Spring 2026",
+                        "section": "901",
+                        "syllabusCode": "29y1xslmd"
+                    }
+                ]
+            },
+            "BBL 3013": {
+                "title": "Language Analysis and Bilingualism",
+                "sections": [
+                    {
+                        "term": "Spring 2026",
+                        "section": "001",
+                        "syllabusCode": "teftai0rd"
+                    },
+                    {
+                        "term": "Spring 2025",
+                        "section": "001",
+                        "syllabusCode": "2qlc8g19p"
+                    }
+                ]
+            },
+            "BBL 2003": {
+                "title": "Language, Culture, and Society",
+                "sections": [
+                    {
+                        "term": "Fall 2025",
+                        "section": "900",
+                        "syllabusCode": "vmfehqy1s"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "900",
+                        "syllabusCode": "fhmwu2pme"
+                    }
+                ]
+            },
+            "BBL 3143": {
+                "title": "Children's Literature for Bilingual Learners",
+                "sections": [
+                    {
+                        "term": "Spring 2024",
+                        "section": "001",
+                        "syllabusCode": "257gmfqxs"
+                    }
+                ]
+            }
+        }
+    },
     "2f2e43ab-1edf-4415-a9d2-0f98a87f0a3f": {
         "name": "Helyde Adan-Torres",
         "courses": {
@@ -17664,126 +17684,6 @@
             }
         }
     },
-    "c827da09-ed3f-4c17-86ae-7be0a3666487": {
-        "name": "Martha Sidury Christiansen",
-        "courses": {
-            "BBL 7043": {
-                "title": "Research Design and Qualitative Analysis for Culture, Literacy and Language",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "901",
-                        "syllabusCode": "uz043sitv"
-                    },
-                    {
-                        "term": "Fall 2025",
-                        "section": "001",
-                        "syllabusCode": "yk3xpgtcy"
-                    }
-                ]
-            },
-            "ESL 3053": {
-                "title": "Literacy in a Second Language",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "901",
-                        "syllabusCode": "drr7duuyx"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "901",
-                        "syllabusCode": "qyvdlnlnv"
-                    }
-                ]
-            },
-            "ESL 5073": {
-                "title": "Technology in Language Teaching and Learning",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "001",
-                        "syllabusCode": "8ikiqx1pi"
-                    },
-                    {
-                        "term": "Fall 2026",
-                        "section": "ON1",
-                        "syllabusCode": "tu16r5epf"
-                    },
-                    {
-                        "term": "Fall 2025",
-                        "section": "001",
-                        "syllabusCode": "gbvxm5iyg"
-                    },
-                    {
-                        "term": "Fall 2023",
-                        "section": "001",
-                        "syllabusCode": "nbxbhokiv"
-                    }
-                ]
-            },
-            "BBL 7083": {
-                "title": "Technology for Qualitative Research",
-                "sections": [
-                    {
-                        "term": "Summer 2026",
-                        "section": "01J",
-                        "syllabusCode": "mvnky4grg"
-                    },
-                    {
-                        "term": "Summer 2024",
-                        "section": "02J",
-                        "syllabusCode": "v44hb65ks"
-                    }
-                ]
-            },
-            "BBL 5123": {
-                "title": "Sociolinguistics and Education",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "001",
-                        "syllabusCode": "58033r7vj"
-                    },
-                    {
-                        "term": "Spring 2025",
-                        "section": "001",
-                        "syllabusCode": "usmv6i2pk"
-                    },
-                    {
-                        "term": "Spring 2023",
-                        "section": "001",
-                        "syllabusCode": "h6mr3tlfj"
-                    }
-                ]
-            },
-            "BBL 7213": {
-                "title": "Critical Cultural and Social Theories",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "001",
-                        "syllabusCode": "dm3h0lnxy"
-                    },
-                    {
-                        "term": "Spring 2025",
-                        "section": "001",
-                        "syllabusCode": "iey6puu71"
-                    }
-                ]
-            },
-            "ESL 5043": {
-                "title": "Listening and Speaking in English as an Additional Language",
-                "sections": [
-                    {
-                        "term": "Fall 2023",
-                        "section": "001",
-                        "syllabusCode": "jfmhuecmv"
-                    }
-                ]
-            }
-        }
-    },
     "5cb96c3e-336e-4401-9059-28c5993a1cfd": {
         "name": "Susan Thomas",
         "courses": {
@@ -18269,11 +18169,6 @@
                         "term": "Fall 2026",
                         "section": "0AE",
                         "syllabusCode": "c5enl3b1y"
-                    },
-                    {
-                        "term": "Fall 2026",
-                        "section": "0AF",
-                        "syllabusCode": "v950d581g"
                     },
                     {
                         "term": "Summer 2026",
@@ -23441,11 +23336,6 @@
                         "syllabusCode": "5t508fd41"
                     },
                     {
-                        "term": "Fall 2026",
-                        "section": "003",
-                        "syllabusCode": "hpp1whkhb"
-                    },
-                    {
                         "term": "Summer 2026",
                         "section": "01S",
                         "syllabusCode": "c2p7do1i6"
@@ -23965,11 +23855,6 @@
             "BIO 3422": {
                 "title": "Physiology Laboratory",
                 "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "001",
-                        "syllabusCode": "0jucbnxdx"
-                    },
                     {
                         "term": "Fall 2026",
                         "section": "002",
@@ -26237,11 +26122,6 @@
                 "sections": [
                     {
                         "term": "Fall 2026",
-                        "section": "001",
-                        "syllabusCode": "gxpl3bgqn"
-                    },
-                    {
-                        "term": "Fall 2026",
                         "section": "002",
                         "syllabusCode": "bi7xf15mr"
                     }
@@ -27946,6 +27826,16 @@
                         "syllabusCode": "8zle1m6ex"
                     }
                 ]
+            },
+            "CME 3003": {
+                "title": "Introduction to Materials Science and Engineering",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "002",
+                        "syllabusCode": "zird08xkn"
+                    }
+                ]
             }
         }
     },
@@ -28359,11 +28249,6 @@
                         "term": "Fall 2026",
                         "section": "001",
                         "syllabusCode": "cwtxao8fs"
-                    },
-                    {
-                        "term": "Fall 2026",
-                        "section": "002",
-                        "syllabusCode": "h87idr831"
                     },
                     {
                         "term": "Fall 2026",
@@ -36192,34 +36077,19 @@
                     }
                 ]
             },
-            "COM 3883": {
-                "title": "Small Group Communication",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "001",
-                        "syllabusCode": "feo36bd5k"
-                    },
-                    {
-                        "term": "Fall 2025",
-                        "section": "001",
-                        "syllabusCode": "2bv1473cd"
-                    },
-                    {
-                        "term": "Spring 2024",
-                        "section": "001",
-                        "syllabusCode": "afz7b5flw"
-                    },
-                    {
-                        "term": "Spring 2023",
-                        "section": "001",
-                        "syllabusCode": "hhdeiqcfp"
-                    }
-                ]
-            },
             "COM 3073": {
                 "title": "Conduct of Communication Inquiry",
                 "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "01E",
+                        "syllabusCode": "3jpi6x7nv"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "ON1",
+                        "syllabusCode": "ty3qniknp"
+                    },
                     {
                         "term": "Summer 2026",
                         "section": "01E",
@@ -36254,6 +36124,31 @@
                         "term": "Spring 2023",
                         "section": "ON1",
                         "syllabusCode": "jxxv3m5ye"
+                    }
+                ]
+            },
+            "COM 3883": {
+                "title": "Small Group Communication",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "001",
+                        "syllabusCode": "feo36bd5k"
+                    },
+                    {
+                        "term": "Fall 2025",
+                        "section": "001",
+                        "syllabusCode": "2bv1473cd"
+                    },
+                    {
+                        "term": "Spring 2024",
+                        "section": "001",
+                        "syllabusCode": "afz7b5flw"
+                    },
+                    {
+                        "term": "Spring 2023",
+                        "section": "001",
+                        "syllabusCode": "hhdeiqcfp"
                     }
                 ]
             },
@@ -36557,6 +36452,21 @@
                     }
                 ]
             },
+            "COM 3553": {
+                "title": "Intercultural Communication",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "ON2",
+                        "syllabusCode": "sxn2i4yv8"
+                    },
+                    {
+                        "term": "Fall 2025",
+                        "section": "003",
+                        "syllabusCode": "hwrdf1xwy"
+                    }
+                ]
+            },
             "COM 3743": {
                 "title": "Game Studies",
                 "sections": [
@@ -36614,16 +36524,6 @@
                         "term": "Spring 2026",
                         "section": "005",
                         "syllabusCode": "ib6lrgrbu"
-                    }
-                ]
-            },
-            "COM 3553": {
-                "title": "Intercultural Communication",
-                "sections": [
-                    {
-                        "term": "Fall 2025",
-                        "section": "003",
-                        "syllabusCode": "hwrdf1xwy"
                     }
                 ]
             }
@@ -37386,6 +37286,16 @@
                 "title": "Independent Study in Communication",
                 "sections": [
                     {
+                        "term": "Fall 2026",
+                        "section": "001",
+                        "syllabusCode": "x2y4ppoeg"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "ON1",
+                        "syllabusCode": "pt1z2pbdm"
+                    },
+                    {
                         "term": "Spring 2026",
                         "section": "001",
                         "syllabusCode": "94mz328sm"
@@ -37774,6 +37684,11 @@
                         "term": "Fall 2026",
                         "section": "001",
                         "syllabusCode": "aou9dggec"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "003",
+                        "syllabusCode": "vn9zkj66f"
                     },
                     {
                         "term": "Fall 2026",
@@ -42202,19 +42117,14 @@
                     }
                 ]
             },
-            "CS 4713": {
-                "title": "Compiler Construction",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "901",
-                        "syllabusCode": "d3cmph4mn"
-                    }
-                ]
-            },
             "CS 4933": {
                 "title": "Internship in Computer Science",
                 "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "904",
+                        "syllabusCode": "y2x4hn3um"
+                    },
                     {
                         "term": "Spring 2026",
                         "section": "002",
@@ -42224,6 +42134,16 @@
                         "term": "Spring 2025",
                         "section": "007",
                         "syllabusCode": "ydx5c2t1w"
+                    }
+                ]
+            },
+            "CS 4713": {
+                "title": "Compiler Construction",
+                "sections": [
+                    {
+                        "term": "Spring 2026",
+                        "section": "901",
+                        "syllabusCode": "d3cmph4mn"
                     }
                 ]
             },
@@ -42542,6 +42462,36 @@
                     }
                 ]
             },
+            "CS 4913": {
+                "title": "Independent Study",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "902",
+                        "syllabusCode": "m7hv6z7ew"
+                    }
+                ]
+            },
+            "CS 4933": {
+                "title": "Internship in Computer Science",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "901",
+                        "syllabusCode": "48i7lzwx2"
+                    },
+                    {
+                        "term": "Spring 2026",
+                        "section": "005",
+                        "syllabusCode": "vj02m00pz"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "001",
+                        "syllabusCode": "l7u62mizv"
+                    }
+                ]
+            },
             "CS 3753": {
                 "title": "Data Science",
                 "sections": [
@@ -42599,21 +42549,6 @@
                         "term": "Spring 2025",
                         "section": "901",
                         "syllabusCode": "8g2it5pu7"
-                    }
-                ]
-            },
-            "CS 4933": {
-                "title": "Internship in Computer Science",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "005",
-                        "syllabusCode": "vj02m00pz"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "001",
-                        "syllabusCode": "l7u62mizv"
                     }
                 ]
             },
@@ -45752,6 +45687,16 @@
                     }
                 ]
             },
+            "FRN 4213": {
+                "title": "French Film",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "001",
+                        "syllabusCode": "upo100f9t"
+                    }
+                ]
+            },
             "CSH/CSH 1213/1213": {
                 "title": "Topics in World Cultures ; Topics in World Cultures",
                 "sections": [
@@ -46672,6 +46617,36 @@
                     }
                 ]
             },
+            "FM 5003": {
+                "title": "Facilities Management Professional Trends",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "ON2",
+                        "syllabusCode": "bwx74s30q"
+                    },
+                    {
+                        "term": "Spring 2026",
+                        "section": "ON2",
+                        "syllabusCode": "dswl6g0xd"
+                    },
+                    {
+                        "term": "Fall 2025",
+                        "section": "ON2",
+                        "syllabusCode": "a8ddcsgd0"
+                    },
+                    {
+                        "term": "Spring 2025",
+                        "section": "ON2",
+                        "syllabusCode": "b2vbhyk18"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "ON1",
+                        "syllabusCode": "mjkonuowu"
+                    }
+                ]
+            },
             "FM 5313": {
                 "title": "Finance and Business: Financial Aspects of Facilities Management",
                 "sections": [
@@ -46819,31 +46794,6 @@
                         "term": "Spring 2025",
                         "section": "002/001",
                         "syllabusCode": "cztdpiuzv"
-                    }
-                ]
-            },
-            "FM 5003": {
-                "title": "Facilities Management Professional Trends",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "ON2",
-                        "syllabusCode": "dswl6g0xd"
-                    },
-                    {
-                        "term": "Fall 2025",
-                        "section": "ON2",
-                        "syllabusCode": "a8ddcsgd0"
-                    },
-                    {
-                        "term": "Spring 2025",
-                        "section": "ON2",
-                        "syllabusCode": "b2vbhyk18"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "ON1",
-                        "syllabusCode": "mjkonuowu"
                     }
                 ]
             },
@@ -47931,6 +47881,11 @@
                         "syllabusCode": "03begys4j"
                     },
                     {
+                        "term": "Fall 2026",
+                        "section": "ON2",
+                        "syllabusCode": "prdr4clcn"
+                    },
+                    {
                         "term": "Summer 2026",
                         "section": "01E",
                         "syllabusCode": "6c3lxxpmc"
@@ -47962,18 +47917,8 @@
                 "sections": [
                     {
                         "term": "Fall 2026",
-                        "section": "001",
-                        "syllabusCode": "xj2eb3w6h"
-                    },
-                    {
-                        "term": "Fall 2026",
                         "section": "002",
                         "syllabusCode": "uv3xzcysk"
-                    },
-                    {
-                        "term": "Fall 2026",
-                        "section": "ON1",
-                        "syllabusCode": "pw72n4jim"
                     },
                     {
                         "term": "Fall 2026",
@@ -48490,7 +48435,7 @@
         }
     },
     "219e1adc-6cf1-4b47-b346-facf7dd36fb3": {
-        "name": "Salma Monique Boyd",
+        "name": "Salma Boyd",
         "courses": {
             "ECE 3143": {
                 "title": "Child Growth and Development",
@@ -51479,6 +51424,16 @@
                         "term": "Fall 2025",
                         "section": "0AA",
                         "syllabusCode": "xtr8jbzdl"
+                    }
+                ]
+            },
+            "EGR 3303": {
+                "title": "Engineering Co-op",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "004",
+                        "syllabusCode": "ln1wo0d7i"
                     }
                 ]
             },
@@ -57561,6 +57516,11 @@
                 "title": "Fundamentals of Geographic Information Systems (GIS)",
                 "sections": [
                     {
+                        "term": "Fall 2026",
+                        "section": "004",
+                        "syllabusCode": "trv1yjdfn"
+                    },
+                    {
                         "term": "Spring 2026",
                         "section": "003",
                         "syllabusCode": "o1fz2hubn"
@@ -58689,6 +58649,121 @@
             }
         }
     },
+    "c827da09-ed3f-4c17-86ae-7be0a3666487": {
+        "name": "Martha Sidury Christiansen",
+        "courses": {
+            "ESL 3053": {
+                "title": "Literacy in a Second Language",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "901",
+                        "syllabusCode": "drr7duuyx"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "901",
+                        "syllabusCode": "qyvdlnlnv"
+                    }
+                ]
+            },
+            "ESL 5073": {
+                "title": "Technology in Language Teaching and Learning",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "001",
+                        "syllabusCode": "8ikiqx1pi"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "ON1",
+                        "syllabusCode": "tu16r5epf"
+                    },
+                    {
+                        "term": "Fall 2025",
+                        "section": "001",
+                        "syllabusCode": "gbvxm5iyg"
+                    },
+                    {
+                        "term": "Fall 2023",
+                        "section": "001",
+                        "syllabusCode": "nbxbhokiv"
+                    }
+                ]
+            },
+            "BBL 7083": {
+                "title": "Technology for Qualitative Research",
+                "sections": [
+                    {
+                        "term": "Summer 2026",
+                        "section": "01J",
+                        "syllabusCode": "mvnky4grg"
+                    },
+                    {
+                        "term": "Summer 2024",
+                        "section": "02J",
+                        "syllabusCode": "v44hb65ks"
+                    }
+                ]
+            },
+            "BBL 5123": {
+                "title": "Sociolinguistics and Education",
+                "sections": [
+                    {
+                        "term": "Spring 2026",
+                        "section": "001",
+                        "syllabusCode": "58033r7vj"
+                    },
+                    {
+                        "term": "Spring 2025",
+                        "section": "001",
+                        "syllabusCode": "usmv6i2pk"
+                    },
+                    {
+                        "term": "Spring 2023",
+                        "section": "001",
+                        "syllabusCode": "h6mr3tlfj"
+                    }
+                ]
+            },
+            "BBL 7213": {
+                "title": "Critical Cultural and Social Theories",
+                "sections": [
+                    {
+                        "term": "Spring 2026",
+                        "section": "001",
+                        "syllabusCode": "dm3h0lnxy"
+                    },
+                    {
+                        "term": "Spring 2025",
+                        "section": "001",
+                        "syllabusCode": "iey6puu71"
+                    }
+                ]
+            },
+            "BBL 7043": {
+                "title": "Research Design and Qualitative Analysis for Culture, Literacy and Language",
+                "sections": [
+                    {
+                        "term": "Fall 2025",
+                        "section": "001",
+                        "syllabusCode": "yk3xpgtcy"
+                    }
+                ]
+            },
+            "ESL 5043": {
+                "title": "Listening and Speaking in English as an Additional Language",
+                "sections": [
+                    {
+                        "term": "Fall 2023",
+                        "section": "001",
+                        "syllabusCode": "jfmhuecmv"
+                    }
+                ]
+            }
+        }
+    },
     "cb1e9bff-5029-4652-863c-5606260688db": {
         "name": "Einas Albadawi",
         "courses": {
@@ -58809,6 +58884,16 @@
                         "term": "Fall 2026",
                         "section": "901",
                         "syllabusCode": "emilzcja6"
+                    }
+                ]
+            },
+            "ESL 6953": {
+                "title": "Independent Study",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "003",
+                        "syllabusCode": "ooz440px5"
                     }
                 ]
             },
@@ -60809,6 +60894,81 @@
             }
         }
     },
+    "a58b28ee-e331-4230-b1c9-c4b01c678ad7": {
+        "name": "Michael Noll",
+        "courses": {
+            "FM 5003": {
+                "title": "Facilities Management Professional Trends",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "ON2",
+                        "syllabusCode": "bwx74s30q"
+                    },
+                    {
+                        "term": "Spring 2026",
+                        "section": "ON2",
+                        "syllabusCode": "dswl6g0xd"
+                    },
+                    {
+                        "term": "Fall 2025",
+                        "section": "ON2",
+                        "syllabusCode": "a8ddcsgd0"
+                    },
+                    {
+                        "term": "Spring 2025",
+                        "section": "ON2",
+                        "syllabusCode": "b2vbhyk18"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "ON1",
+                        "syllabusCode": "mjkonuowu"
+                    }
+                ]
+            },
+            "RFD 4313": {
+                "title": "Facility and Property Management Practices",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "002",
+                        "syllabusCode": "u3lklphx0"
+                    },
+                    {
+                        "term": "Fall 2025",
+                        "section": "001",
+                        "syllabusCode": "jiutetr07"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "001",
+                        "syllabusCode": "2pj55xdnx"
+                    }
+                ]
+            },
+            "RFD 4303": {
+                "title": "Facility and Property Management Policies and Procedures",
+                "sections": [
+                    {
+                        "term": "Spring 2026",
+                        "section": "001",
+                        "syllabusCode": "5l8zcsxg7"
+                    },
+                    {
+                        "term": "Spring 2025",
+                        "section": "001",
+                        "syllabusCode": "8s52sqqdc"
+                    },
+                    {
+                        "term": "Spring 2024",
+                        "section": "001",
+                        "syllabusCode": "d8wgwk0ue"
+                    }
+                ]
+            }
+        }
+    },
     "83b4f767-f46f-4835-993b-378ec6ab1727": {
         "name": "Samuel Beaumont",
         "courses": {
@@ -62519,6 +62679,11 @@
                         "term": "Fall 2026",
                         "section": "002",
                         "syllabusCode": "u6dt1d4oh"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "003",
+                        "syllabusCode": "gnvww1u2s"
                     },
                     {
                         "term": "Fall 2026",
@@ -64994,16 +65159,6 @@
                         "term": "Fall 2026",
                         "section": "ON1",
                         "syllabusCode": "yr643bcu3"
-                    }
-                ]
-            },
-            "PAL 3853": {
-                "title": "Immigration Law",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "002",
-                        "syllabusCode": "lqxhty8om"
                     }
                 ]
             },
@@ -72052,11 +72207,6 @@
                 "sections": [
                     {
                         "term": "Fall 2026",
-                        "section": "901",
-                        "syllabusCode": "ykwxftfsi"
-                    },
-                    {
-                        "term": "Fall 2026",
                         "section": "902",
                         "syllabusCode": "k0og8ffh6"
                     },
@@ -73169,6 +73319,21 @@
                         "term": "Fall 2024",
                         "section": "001",
                         "syllabusCode": "hqw7xy2i9"
+                    }
+                ]
+            }
+        }
+    },
+    "9e35b526-1328-4c09-9708-841401784315": {
+        "name": "Harley Fan",
+        "courses": {
+            "IS 2053": {
+                "title": "Programming I",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "903",
+                        "syllabusCode": "uzfxikzsx"
                     }
                 ]
             }
@@ -75052,6 +75217,11 @@
                 "sections": [
                     {
                         "term": "Fall 2026",
+                        "section": "009",
+                        "syllabusCode": "jolkrzpdq"
+                    },
+                    {
+                        "term": "Fall 2026",
                         "section": "010",
                         "syllabusCode": "pwousvn11"
                     },
@@ -76592,16 +76762,6 @@
                     }
                 ]
             },
-            "ISC 6973": {
-                "title": "Starting the High Tech Firm",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "003",
-                        "syllabusCode": "j0352flll"
-                    }
-                ]
-            },
             "MOT 5053": {
                 "title": "Technology Commercialization",
                 "sections": [
@@ -76809,6 +76969,16 @@
                         "term": "Fall 2026",
                         "section": "901",
                         "syllabusCode": "c82tzkk3d"
+                    }
+                ]
+            },
+            "IS 4913": {
+                "title": "Independent Study",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "003",
+                        "syllabusCode": "3l876u4d3"
                     }
                 ]
             },
@@ -80249,6 +80419,41 @@
             }
         }
     },
+    "89924af3-5fe2-4fe6-b65a-641f3f5621c0": {
+        "name": "Hyejung Choi",
+        "courses": {
+            "KOR 1014": {
+                "title": "Elementary Korean I",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "001",
+                        "syllabusCode": "kuoolujuw"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "002",
+                        "syllabusCode": "7lie3k78y"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "003",
+                        "syllabusCode": "2g8uj2ye0"
+                    }
+                ]
+            },
+            "KOR 2013": {
+                "title": "Intermediate Korean I",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "001",
+                        "syllabusCode": "uiq7u51dj"
+                    }
+                ]
+            }
+        }
+    },
     "2f9fad59-c649-4377-9db9-2644de15b16d": {
         "name": "William Lee",
         "courses": {
@@ -83362,8 +83567,18 @@
                     },
                     {
                         "term": "Fall 2026",
+                        "section": "01B",
+                        "syllabusCode": "4vijd59rl"
+                    },
+                    {
+                        "term": "Fall 2026",
                         "section": "16A",
                         "syllabusCode": "rc8us6img"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "16B",
+                        "syllabusCode": "j0456zwmj"
                     },
                     {
                         "term": "Fall 2026",
@@ -88012,16 +88227,6 @@
                     }
                 ]
             },
-            "MAT 6003": {
-                "title": "Intro to Quantum Information",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "001",
-                        "syllabusCode": "m5j7sygh5"
-                    }
-                ]
-            },
             "PHY 7103": {
                 "title": "Doctoral Research",
                 "sections": [
@@ -88109,16 +88314,6 @@
                         "term": "Summer 2025",
                         "section": "09T",
                         "syllabusCode": "qt44qdepg"
-                    }
-                ]
-            },
-            "QST 6003": {
-                "title": "Introduction to Quantum Information",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "003",
-                        "syllabusCode": "3qhhj2nxf"
                     }
                 ]
             },
@@ -91959,6 +92154,16 @@
                         "term": "Fall 2026",
                         "section": "0C4",
                         "syllabusCode": "qldz265yb"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "0L3",
+                        "syllabusCode": "snjfxs01u"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "0L4",
+                        "syllabusCode": "dc7erm3nj"
                     },
                     {
                         "term": "Spring 2026",
@@ -103622,6 +103827,26 @@
                     }
                 ]
             },
+            "MUS 3500": {
+                "title": "Music Studio Class: Bassoon",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "020",
+                        "syllabusCode": "zpp32r8jr"
+                    }
+                ]
+            },
+            "MUS 5500": {
+                "title": "Music Studio Class: Bassoon",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "020",
+                        "syllabusCode": "yltdo6q9l"
+                    }
+                ]
+            },
             "MUS 5521": {
                 "title": "Ped Practicum I: Bassoon",
                 "sections": [
@@ -111652,16 +111877,6 @@
                     }
                 ]
             },
-            "NDT 5091": {
-                "title": "Community Nutrition Practicum",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "001",
-                        "syllabusCode": "65h6tbtpt"
-                    }
-                ]
-            },
             "NDT 5946": {
                 "title": "Advanced Dietetics Practicum I",
                 "sections": [
@@ -113074,6 +113289,21 @@
             }
         }
     },
+    "235891ab-ca04-4f0e-865f-f5a90e5a4d0f": {
+        "name": "Sydney Rocha",
+        "courses": {
+            "PHI 1043": {
+                "title": "Critical Thinking",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "002",
+                        "syllabusCode": "6wr9mzz23"
+                    }
+                ]
+            }
+        }
+    },
     "6c0a5053-491a-4de6-ba94-e6249f92e27f": {
         "name": "Hannah Venable",
         "courses": {
@@ -113964,6 +114194,16 @@
                         "term": "Fall 2026",
                         "section": "005",
                         "syllabusCode": "wcxk582kg"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "006",
+                        "syllabusCode": "gjvw4hq15"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "007",
+                        "syllabusCode": "vvk1s7ydj"
                     },
                     {
                         "term": "Fall 2026",
@@ -115219,6 +115459,16 @@
                         "term": "Fall 2026",
                         "section": "005",
                         "syllabusCode": "wcxk582kg"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "006",
+                        "syllabusCode": "gjvw4hq15"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "007",
+                        "syllabusCode": "vvk1s7ydj"
                     }
                 ]
             },
@@ -116364,39 +116614,19 @@
             }
         }
     },
-    "21e697ff-c7ba-4142-98ad-8072846562c3": {
-        "name": "Robert Ebert",
+    "ae70574d-9062-4adf-b2ff-3624944a03c3": {
+        "name": "Elizabeth Sooby",
         "courses": {
-            "PHY 6123": {
-                "title": "Plasma Physics and Magnetohydrodynamics (MHD)",
+            "PHY 4953": {
+                "title": "SS: Topics in Materials",
                 "sections": [
                     {
                         "term": "Fall 2026",
                         "section": "001",
-                        "syllabusCode": "qjic338oi"
+                        "syllabusCode": "g4qeu26rz"
                     }
                 ]
             },
-            "PHY/PHY 4953/6403": {
-                "title": "Special Studies in Physics ; Fundamentals of Space Physics",
-                "sections": [
-                    {
-                        "term": "Fall 2025",
-                        "section": "004/001",
-                        "syllabusCode": "569gxq8cv"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "004/001",
-                        "syllabusCode": "m4rpj32sh"
-                    }
-                ]
-            }
-        }
-    },
-    "ae70574d-9062-4adf-b2ff-3624944a03c3": {
-        "name": "Elizabeth Sooby",
-        "courses": {
             "PHY 6313": {
                 "title": "Solid State Physics",
                 "sections": [
@@ -116439,6 +116669,36 @@
                         "term": "Spring 2024",
                         "section": "001",
                         "syllabusCode": "8tn08q0t2"
+                    }
+                ]
+            }
+        }
+    },
+    "21e697ff-c7ba-4142-98ad-8072846562c3": {
+        "name": "Robert Ebert",
+        "courses": {
+            "PHY 6123": {
+                "title": "Plasma Physics and Magnetohydrodynamics (MHD)",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "001",
+                        "syllabusCode": "qjic338oi"
+                    }
+                ]
+            },
+            "PHY/PHY 4953/6403": {
+                "title": "Special Studies in Physics ; Fundamentals of Space Physics",
+                "sections": [
+                    {
+                        "term": "Fall 2025",
+                        "section": "004/001",
+                        "syllabusCode": "569gxq8cv"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "004/001",
+                        "syllabusCode": "m4rpj32sh"
                     }
                 ]
             }
@@ -118871,6 +119131,11 @@
                 "title": "Independent Study",
                 "sections": [
                     {
+                        "term": "Fall 2026",
+                        "section": "015",
+                        "syllabusCode": "yt7f3dusn"
+                    },
+                    {
                         "term": "Spring 2026",
                         "section": "014",
                         "syllabusCode": "iud3hyhxg"
@@ -120339,76 +120604,6 @@
                         "term": "Spring 2025",
                         "section": "002",
                         "syllabusCode": "hom3ls2dr"
-                    }
-                ]
-            }
-        }
-    },
-    "a58b28ee-e331-4230-b1c9-c4b01c678ad7": {
-        "name": "Michael Noll",
-        "courses": {
-            "RFD 4313": {
-                "title": "Facility and Property Management Practices",
-                "sections": [
-                    {
-                        "term": "Fall 2026",
-                        "section": "002",
-                        "syllabusCode": "u3lklphx0"
-                    },
-                    {
-                        "term": "Fall 2025",
-                        "section": "001",
-                        "syllabusCode": "jiutetr07"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "001",
-                        "syllabusCode": "2pj55xdnx"
-                    }
-                ]
-            },
-            "FM 5003": {
-                "title": "Facilities Management Professional Trends",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "ON2",
-                        "syllabusCode": "dswl6g0xd"
-                    },
-                    {
-                        "term": "Fall 2025",
-                        "section": "ON2",
-                        "syllabusCode": "a8ddcsgd0"
-                    },
-                    {
-                        "term": "Spring 2025",
-                        "section": "ON2",
-                        "syllabusCode": "b2vbhyk18"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "ON1",
-                        "syllabusCode": "mjkonuowu"
-                    }
-                ]
-            },
-            "RFD 4303": {
-                "title": "Facility and Property Management Policies and Procedures",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "001",
-                        "syllabusCode": "5l8zcsxg7"
-                    },
-                    {
-                        "term": "Spring 2025",
-                        "section": "001",
-                        "syllabusCode": "8s52sqqdc"
-                    },
-                    {
-                        "term": "Spring 2024",
-                        "section": "001",
-                        "syllabusCode": "d8wgwk0ue"
                     }
                 ]
             }
@@ -123897,6 +124092,16 @@
                     }
                 ]
             },
+            "STA 4933": {
+                "title": "Internship in Statistics and Data Science",
+                "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "001",
+                        "syllabusCode": "gtfna4ogs"
+                    }
+                ]
+            },
             "STA 3513": {
                 "title": "Probability and Statistics",
                 "sections": [
@@ -126465,6 +126670,26 @@
             "WRC 1023": {
                 "title": "Freshman Composition II",
                 "sections": [
+                    {
+                        "term": "Fall 2026",
+                        "section": "004",
+                        "syllabusCode": "zwugyzu3n"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "005",
+                        "syllabusCode": "mhyyh2y6p"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "006",
+                        "syllabusCode": "68l68yqmu"
+                    },
+                    {
+                        "term": "Fall 2026",
+                        "section": "007",
+                        "syllabusCode": "lfy4qn7h8"
+                    },
                     {
                         "term": "Summer 2026",
                         "section": "09F",
@@ -132175,7 +132400,7 @@
         }
     },
     "1507fa4d-af41-48b5-934a-976275328301": {
-        "name": "Prefferedd Davox",
+        "name": "Preffered Davox",
         "courses": {
             "WRC 1013": {
                 "title": "Freshman Composition I",
@@ -132324,36 +132549,6 @@
                         "term": "Summer 2025",
                         "section": "ON1/01J",
                         "syllabusCode": "vl2g7004y"
-                    }
-                ]
-            }
-        }
-    },
-    "d6fde7bb-c08d-40d2-9633-55aee2448149": {
-        "name": "Heriberto Palacio III",
-        "courses": {
-            "AAS 2013": {
-                "title": "Introduction to African American Studies",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "003",
-                        "syllabusCode": "pa6v24lch"
-                    },
-                    {
-                        "term": "Fall 2025",
-                        "section": "004",
-                        "syllabusCode": "vwetz8zwf"
-                    },
-                    {
-                        "term": "Spring 2025",
-                        "section": "004",
-                        "syllabusCode": "e3vit1uu1"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "003",
-                        "syllabusCode": "2nzme72jv"
                     }
                 ]
             }
@@ -133244,6 +133439,76 @@
                         "term": "Spring 2025",
                         "section": "901",
                         "syllabusCode": "csy34pen1"
+                    }
+                ]
+            }
+        }
+    },
+    "25119771-0103-4db2-a38b-0c8cbe60a955": {
+        "name": "Sue Ann Pemberton-Haugh",
+        "courses": {
+            "ARC 6413": {
+                "title": "Sustainable Preservation Technology",
+                "sections": [
+                    {
+                        "term": "Spring 2026",
+                        "section": "901",
+                        "syllabusCode": "0me9cre8s"
+                    },
+                    {
+                        "term": "Spring 2025",
+                        "section": "901",
+                        "syllabusCode": "2rir29cw1"
+                    }
+                ]
+            },
+            "ARC 6953": {
+                "title": "Independent Study",
+                "sections": [
+                    {
+                        "term": "Spring 2026",
+                        "section": "901",
+                        "syllabusCode": "l4uhfncbj"
+                    }
+                ]
+            },
+            "ARC 5913": {
+                "title": "Introduction to Construction Materials and Concepts",
+                "sections": [
+                    {
+                        "term": "Fall 2025",
+                        "section": "001",
+                        "syllabusCode": "iexopfg8r"
+                    }
+                ]
+            },
+            "ARC/ARC 6126/6146": {
+                "title": "Advanced Design Studio ; Advanced Technical Studio",
+                "sections": [
+                    {
+                        "term": "Fall 2025",
+                        "section": "904/901",
+                        "syllabusCode": "kuovm6v5c"
+                    },
+                    {
+                        "term": "Fall 2024",
+                        "section": "904/902",
+                        "syllabusCode": "kr9pt6f4w"
+                    }
+                ]
+            },
+            "ARC/CSM 5913/2113": {
+                "title": "Introduction to Construction Materials and Concepts ; Construction Materials and Methods",
+                "sections": [
+                    {
+                        "term": "Fall 2024",
+                        "section": "001/002",
+                        "syllabusCode": "dj0ea094r"
+                    },
+                    {
+                        "term": "Spring 2024",
+                        "section": "901/001",
+                        "syllabusCode": "i6lw38x27"
                     }
                 ]
             }
@@ -134319,61 +134584,6 @@
                         "term": "Fall 2024",
                         "section": "001",
                         "syllabusCode": "sz8igxq4t"
-                    }
-                ]
-            }
-        }
-    },
-    "618beb67-224a-43ae-b08c-29358c46e490": {
-        "name": "Alpha Martinez-Suarez",
-        "courses": {
-            "BBL 3013": {
-                "title": "Language Analysis and Bilingualism",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "001",
-                        "syllabusCode": "teftai0rd"
-                    },
-                    {
-                        "term": "Spring 2025",
-                        "section": "001",
-                        "syllabusCode": "2qlc8g19p"
-                    }
-                ]
-            },
-            "BBL 3133": {
-                "title": "Language Development in Bilinguals",
-                "sections": [
-                    {
-                        "term": "Spring 2026",
-                        "section": "901",
-                        "syllabusCode": "29y1xslmd"
-                    }
-                ]
-            },
-            "BBL 2003": {
-                "title": "Language, Culture, and Society",
-                "sections": [
-                    {
-                        "term": "Fall 2025",
-                        "section": "900",
-                        "syllabusCode": "vmfehqy1s"
-                    },
-                    {
-                        "term": "Fall 2024",
-                        "section": "900",
-                        "syllabusCode": "fhmwu2pme"
-                    }
-                ]
-            },
-            "BBL 3143": {
-                "title": "Children's Literature for Bilingual Learners",
-                "sections": [
-                    {
-                        "term": "Spring 2024",
-                        "section": "001",
-                        "syllabusCode": "257gmfqxs"
                     }
                 ]
             }
@@ -139910,7 +140120,7 @@
         }
     },
     "390ffffa-aff7-4bbf-baf3-7eb3f67a3ac8": {
-        "name": "Jeffrey Neathery",
+        "name": "Jeff Neathery",
         "courses": {
             "GEO 1013": {
                 "title": "The Third Planet",
@@ -146445,7 +146655,7 @@
         }
     },
     "6de8e789-625c-4ee7-bda4-a73917ce8e35": {
-        "name": "Teena Rachel Philip",
+        "name": "Teena Philip",
         "courses": {
             "ACC 2013": {
                 "title": "Principles of Accounting I",
@@ -153910,7 +154120,7 @@
         }
     },
     "8fa3b805-9d8d-4df3-b40b-73593d06f76e": {
-        "name": "Daniel John Wherritt",
+        "name": "Daniel Wherritt",
         "courses": {
             "CHE/CHE 4753/6973": {
                 "title": "NMR Spectroscopy ; Special Problems",

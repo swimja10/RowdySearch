@@ -1,6 +1,6 @@
 # Names that may be two professors
 
-Made by `combine_data.py`. Nothing here is split automatically.
+Made by `pipeline/combine_data.py`. Nothing here is split automatically.
 
 Each name below has at least one sign that it covers two people:
 
@@ -11,7 +11,7 @@ Each name below has at least one sign that it covers two people:
 Most are one person. A professor with a joint appointment teaches in two colleges, and
 Simple Syllabus sometimes has the same person twice. Check before splitting anyone.
 
-To split a name, add it to `data/professor_splits.json` and run `combine_data.py` again.
+To split a name, add it to `data/professor_splits.json` and run `pipeline/combine_data.py` again.
 Each person gets the departments whose sections are theirs, spelled as they are here.
 
 41 names, 0 already split.
@@ -29,7 +29,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Amir Karimi": {
-    "Amir Karimi (Management Science & Statisti)": [
+    "Amir Karimi (Management Science & Statistics)": [
       "Management Science & Statisti"
     ],
     "Amir Karimi (Mechanical Engineering)": [
@@ -79,7 +79,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Abelardo Ramirez-Hernandez": {
-    "Abelardo Ramirez-Hernandez (Biomedical & Chemical Engr)": [
+    "Abelardo Ramirez-Hernandez (Biomedical & Chemical Engineering)": [
       "Biomedical & Chemical Engr"
     ],
     "Abelardo Ramirez-Hernandez (Physics & Astronomy)": [
@@ -101,7 +101,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Andres Romero-Sanchez": {
-    "Andres Romero-Sanchez (Info Systems & Cybersecurity)": [
+    "Andres Romero-Sanchez (Information Systems & Cybersecurity)": [
       "Info Systems & Cybersecurity",
       "Management"
     ],
@@ -124,7 +124,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Annette Portillo": {
-    "Annette Portillo (Race/Ethn/Gender/Sexuality Sts)": [
+    "Annette Portillo (Race, Ethnicity, Gender, & Sexuality Studies)": [
       "Race/Ethn/Gender/Sexuality Sts",
       "Bicultural Bilingual Studies"
     ],
@@ -149,7 +149,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Benjamin Anderson": {
-    "Benjamin Anderson (Info Systems & Cybersecurity)": [
+    "Benjamin Anderson (Information Systems & Cybersecurity)": [
       "Info Systems & Cybersecurity"
     ],
     "Benjamin Anderson (Computer Science)": [
@@ -174,7 +174,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "Caren Albarian (Management)": [
       "Management"
     ],
-    "Caren Albarian (Civi/Environ Engr&Constr Mngmt)": [
+    "Caren Albarian (Civil & Environmental Engineering & Construction Management)": [
       "Civi/Environ Engr&Constr Mngmt"
     ]
   }
@@ -233,7 +233,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "Chia Hsu (Kinesiology)": [
       "Kinesiology"
     ],
-    "Chia Hsu (Molecular Microbio&Immunology)": [
+    "Chia Hsu (Molecular Microbiology & Immunology)": [
       "Molecular Microbio&Immunology",
       "Biology, Health, & Environment"
     ]
@@ -253,7 +253,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Claire Walton": {
-    "Claire Walton (Electrical & Computer Engineer)": [
+    "Claire Walton (Electrical & Computer Engineering)": [
       "Electrical & Computer Engineer",
       "Electrical Engineering",
       "Engineering/Integrated Design"
@@ -278,7 +278,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "David Senseman": {
-    "David Senseman (Management Science & Statisti)": [
+    "David Senseman (Management Science & Statistics)": [
       "Management Science & Statisti"
     ],
     "David Senseman (Integrative Biology)": [
@@ -303,7 +303,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Dhireesha Kudithipudi": {
-    "Dhireesha Kudithipudi (Electrical & Computer Engineer)": [
+    "Dhireesha Kudithipudi (Electrical & Computer Engineering)": [
       "Electrical & Computer Engineer",
       "Electrical Engineering"
     ],
@@ -353,7 +353,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "Elizabeth Sooby (Physics & Astronomy)": [
       "Physics & Astronomy"
     ],
-    "Elizabeth Sooby (Mech, Aerospace, & Indust Engr)": [
+    "Elizabeth Sooby (Mechanical, Aerospace, & Industrial Engineering)": [
       "Mech, Aerospace, & Indust Engr",
       "Mechanical Engineering"
     ]
@@ -376,7 +376,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "Itamar Lerner (Psychology)": [
       "Psychology"
     ],
-    "Itamar Lerner (Neuroscience, Dev & Regen Bio)": [
+    "Itamar Lerner (Neuroscience, Developmental & Regenerative Biology)": [
       "Neuroscience, Dev & Regen Bio"
     ]
   }
@@ -417,12 +417,12 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Jenny Hsieh": {
-    "Jenny Hsieh (Neuroscience, Dev & Regen Bio)": [
+    "Jenny Hsieh (Neuroscience, Developmental & Regenerative Biology)": [
       "Neuroscience, Dev & Regen Bio",
       "Integrative Biology",
       "Biology, Health, & Environment"
     ],
-    "Jenny Hsieh (Biomedical & Chemical Engr)": [
+    "Jenny Hsieh (Biomedical & Chemical Engineering)": [
       "Biomedical & Chemical Engr"
     ]
   }
@@ -443,7 +443,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Joel Mejia": {
-    "Joel Mejia (Biomedical & Chemical Engr)": [
+    "Joel Mejia (Biomedical & Chemical Engineering)": [
       "Biomedical & Chemical Engr",
       "Engineering/Integrated Design"
     ],
@@ -469,7 +469,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "John Millican (Music)": [
       "Music"
     ],
-    "John Millican (Interdisc Learning & Teaching)": [
+    "John Millican (Interdisciplinary Learning & Teaching)": [
       "Interdisc Learning & Teaching"
     ]
   }
@@ -510,7 +510,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "John Prevost": {
-    "John Prevost (Electrical & Computer Engineer)": [
+    "John Prevost (Electrical & Computer Engineering)": [
       "Electrical & Computer Engineer",
       "Electrical Engineering"
     ],
@@ -535,11 +535,11 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Karina Vielma": {
-    "Karina Vielma (Biomedical & Chemical Engr)": [
+    "Karina Vielma (Biomedical & Chemical Engineering)": [
       "Biomedical & Chemical Engr",
       "Engineering/Integrated Design"
     ],
-    "Karina Vielma (Interdisc Learning & Teaching)": [
+    "Karina Vielma (Interdisciplinary Learning & Teaching)": [
       "Interdisc Learning & Teaching"
     ]
   }
@@ -586,7 +586,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "Langston Clark (Kinesiology)": [
       "Kinesiology"
     ],
-    "Langston Clark (Interdisc Learning & Teaching)": [
+    "Langston Clark (Interdisciplinary Learning & Teaching)": [
       "Interdisc Learning & Teaching"
     ]
   }
@@ -671,7 +671,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Marc Perry": {
-    "Marc Perry (Race/Ethn/Gender/Sexuality Sts)": [
+    "Marc Perry (Race, Ethnicity, Gender, & Sexuality Studies)": [
       "Race/Ethn/Gender/Sexuality Sts"
     ],
     "Marc Perry (Philosophy & Classics)": [
@@ -694,7 +694,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Mario Salas": {
-    "Mario Salas (Race/Ethn/Gender/Sexuality Sts)": [
+    "Mario Salas (Race, Ethnicity, Gender, & Sexuality Studies)": [
       "Race/Ethn/Gender/Sexuality Sts"
     ],
     "Mario Salas (Political Science & Geography)": [
@@ -741,7 +741,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "Michael Noll (Finance)": [
       "Finance"
     ],
-    "Michael Noll (Civi/Environ Engr&Constr Mngmt)": [
+    "Michael Noll (Civil & Environmental Engineering & Construction Management)": [
       "Civi/Environ Engr&Constr Mngmt"
     ]
   }
@@ -762,13 +762,13 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Palden Lama": {
-    "Palden Lama (Info Systems & Cybersecurity)": [
+    "Palden Lama (Information Systems & Cybersecurity)": [
       "Info Systems & Cybersecurity"
     ],
     "Palden Lama (Computer Science)": [
       "Computer Science"
     ],
-    "Palden Lama (Electrical & Computer Engineer)": [
+    "Palden Lama (Electrical & Computer Engineering)": [
       "Electrical & Computer Engineer",
       "Electrical Engineering"
     ]
@@ -788,7 +788,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Paul Hunt": {
-    "Paul Hunt (Interdisc Learning & Teaching)": [
+    "Paul Hunt (Interdisciplinary Learning & Teaching)": [
       "Interdisc Learning & Teaching"
     ],
     "Paul Hunt (Music)": [
@@ -814,7 +814,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "Peyman Najafirad (Computer Science)": [
       "Computer Science"
     ],
-    "Peyman Najafirad (Info Systems & Cybersecurity)": [
+    "Peyman Najafirad (Information Systems & Cybersecurity)": [
       "Info Systems & Cybersecurity"
     ]
   }
@@ -834,7 +834,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Ram Krishnan": {
-    "Ram Krishnan (Electrical & Computer Engineer)": [
+    "Ram Krishnan (Electrical & Computer Engineering)": [
       "Electrical & Computer Engineer",
       "Electrical Engineering"
     ],
@@ -905,7 +905,7 @@ If these are two people, a starting point for `professor_splits.json`:
 ```json
 {
   "Susan Dill": {
-    "Susan Dill (Interdisc Learning & Teaching)": [
+    "Susan Dill (Interdisciplinary Learning & Teaching)": [
       "Interdisc Learning & Teaching"
     ],
     "Susan Dill (Music)": [
@@ -930,7 +930,7 @@ If these are two people, a starting point for `professor_splits.json`:
     "Uchenna Emenaha (Mathematics)": [
       "Mathematics"
     ],
-    "Uchenna Emenaha (Interdisc Learning & Teaching)": [
+    "Uchenna Emenaha (Interdisciplinary Learning & Teaching)": [
       "Interdisc Learning & Teaching"
     ]
   }

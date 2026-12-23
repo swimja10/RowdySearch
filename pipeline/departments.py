@@ -21,12 +21,17 @@ DEPARTMENT_NAMES = {
     "Race/Ethn/Gender/Sexuality Sts": "Race, Ethnicity, Gender, & Sexuality Studies",
 }
 
+# What the spreadsheets list where a department would go when there isn't one.
+NOT_DEPARTMENTS = ("Other", "Undeclared")
 
-def is_department(department):
+
+def is_department(department: str | None) -> bool:
     """False for what the spreadsheets list where a department would go but isn't one."""
-    return bool(department) and department not in ("Other", "Undeclared") and not department.endswith("(Admin Unit)")
+    if not department or department in NOT_DEPARTMENTS:
+        return False
+    return not department.endswith("(Admin Unit)")
 
 
-def written_out(department):
+def written_out(department: str) -> str:
     """A department's name in full: "Info Systems & Cybersecurity" -> "Information Systems & Cybersecurity"."""
     return DEPARTMENT_NAMES.get(department, department)

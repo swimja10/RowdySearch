@@ -1,4 +1,5 @@
 """Merges the four collected sources into data/professors.json, which the extension and the site read.
+It also writes data/combined_data.json: the same professors, with the catalog's courses and colleges.
 
     python3 pipeline/combine_data.py
 
@@ -32,6 +33,7 @@ from same_names import Collected, SameName, write_report
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 PROFESSORS_FILE = DATA_DIR / "professors.json"
+COMBINED_FILE = DATA_DIR / "combined_data.json"
 # Names confirmed to be two different professors, written down by hand. See same_names.py.
 SPLITS_FILE = DATA_DIR / "professor_splits.json"
 REPORT_FILE = DATA_DIR / "same_name_report.md"
@@ -77,6 +79,27 @@ class Professor(TypedDict):
 
     courses: dict[str, Course]
     rmp: list[dict[str, Any]]  # their Rate My Professors profiles
+
+
+class Home(TypedDict):
+    """One place the catalog lists a course."""
+
+    college: str
+    department: str | None  # None when the college lists the course itself
+
+
+class CatalogCourse(TypedDict):
+    """A course as combined_data.json has it. What the catalog doesn't give stays None."""
+
+    title: str
+    subject: str  # "Computer Science"
+    creditHours: int
+    lectureHours: int | None
+    labHours: int | None
+    transferNumber: str | None  # the Texas common course number, "COSC 2336"
+    description: str
+    formerCodes: list[str]
+    homes: list[Home]  # usually one, but DA 6213 is in two colleges
 
 
 def read_json(path: Path) -> Any:
@@ -619,6 +642,79 @@ class Combiner:
         return output
 
 
+def get_colleges(catalog: Collected) -> dict[str, dict[str, list[str]]]:
+    """Each college with the names of its departments."""
+    return {
+        name: {"departments": list(college["departments"])}
+        for name, college in catalog.items()
+    }
+
+
+def get_moved_codes(combiner: Combiner) -> dict[str, set[str]]:
+    """Each course that has sections from an old code: {"FMS 2043": {"HUM 2043"}}."""
+    moved: dict[str, set[str]] = defaultdict(set)
+    for key in combiner.sections:
+        for code in combiner.codes.current(key.course):
+            if code != key.course:
+                moved[code].add(key.course)
+    return moved
+
+
+def get_former_codes(
+    code: str,
+    catalog_code: str,
+    description: str,
+    codes: CourseCodes,
+    moved: dict[str, set[str]],
+) -> list[str]:
+    """A course's old codes, matching where its old sections were filed."""
+    old_codes = []
+    for old_code in former_codes(code, description):
+        current = codes.current(old_code)
+        # MGT 4143's note names MS 4333 too, but MS 4333's sections were filed under SCM 4333.
+        if current == [old_code] or code in current:
+            old_codes.append(old_code)
+
+    # The codes no note names: HUM 2043 for FMS 2043, and IS 5143 for ISC 5143.
+    others = moved.get(code, set()) | {catalog_code}
+    return old_codes + sorted(others - {code, *old_codes})
+
+
+def get_courses(
+    catalog: Collected, codes: CourseCodes, moved: dict[str, set[str]]
+) -> dict[str, CatalogCourse]:
+    """Every course in the catalog, by its code today."""
+    courses: dict[str, CatalogCourse] = {}
+    for college_name, college in catalog.items():
+        # (department, its subjects). None is for the subjects the college lists itself.
+        places = [(None, college["subjects"])]
+        for department_name, department in college["departments"].items():
+            places.append((department_name, department["subjects"]))
+
+        for department_name, subjects in places:
+            for subject in subjects.values():
+                for catalog_code, course in subject["courses"].items():
+                    code = with_new_subject(catalog_code)
+                    if code not in courses:
+                        courses[code] = {
+                            "title": course["title"],
+                            "subject": subject["name"],
+                            "creditHours": course["credit_hours"],
+                            "lectureHours": course["lecture_hours"],
+                            "labHours": course["lab_hours"],
+                            "transferNumber": course["transfer_number"],
+                            "description": course["description"],
+                            "formerCodes": get_former_codes(
+                                code, catalog_code, course["description"], codes, moved
+                            ),
+                            "homes": [],
+                        }
+                    courses[code]["homes"].append(
+                        {"college": college_name, "department": department_name}
+                    )
+    return courses
+
+
 def print_summary(
     professors: dict[str, dict[str, Any]],
     combiner: Combiner,
@@ -663,21 +759,42 @@ def combine_data() -> None:
     grades = load_collected("grade_distribution_data.json")
     bluebook = load_collected("bluebook_data.json")
     syllabi = load_collected("simple_syllabus_data.json")
+    catalog = load_collected("catalog_data.json")
     splits = load_splits()
 
-    combiner = Combiner(splits, load_collected("catalog_data.json"))
+    combiner = Combiner(splits, catalog)
     combiner.add_grades(grades)
     combiner.add_bluebook(bluebook)
     combiner.add_syllabi(syllabi, terms_with_grades(grades))
     combiner.add_rmp(load_collected("rmp_data.json"))
     titles_changed = combiner.use_full_titles()
     professors = combiner.sorted_output()
+    colleges = get_colleges(catalog)
+    courses = get_courses(catalog, combiner.codes, get_moved_codes(combiner))
 
     with open(PROFESSORS_FILE, "w", encoding="utf-8") as file:
         json.dump(professors, file, separators=(",", ":"), ensure_ascii=False)
+    combined = {"colleges": colleges, "courses": courses, "professors": professors}
+    with open(COMBINED_FILE, "w", encoding="utf-8") as file:
+        json.dump(combined, file, separators=(",", ":"), ensure_ascii=False)
     same_names = write_report(REPORT_FILE, grades, bluebook, syllabi, splits)
 
     print_summary(professors, combiner, titles_changed, same_names)
+
+    departments = sum(len(college["departments"]) for college in colleges.values())
+    homes = [course["homes"] for course in courses.values()]
+    no_department = sum(
+        all(home["department"] is None for home in each) for each in homes
+    )
+    two_homes = sum(len(each) > 1 for each in homes)
+    with_old_codes = sum(bool(course["formerCodes"]) for course in courses.values())
+    taught = {code for each in professors.values() for code in each["courses"]}
+    print(f"catalog: {len(colleges)} colleges | {departments} departments")
+    print(
+        f"catalog courses: {len(courses)} | no department: {no_department} | "
+        f"two homes: {two_homes} | with old codes: {with_old_codes}"
+    )
+    print(f"{len(taught - set(courses))} courses taught aren't in the catalog")
     print(f"Took {time.perf_counter() - start:.1f}s")
 
 
