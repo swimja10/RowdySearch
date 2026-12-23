@@ -8,6 +8,9 @@ It reads what run_collectors.py saved in data/raw_data/, one source after anothe
   3. Simple Syllabus: each section's syllabus, and sections in terms too new to have grades.
   4. Rate My Professors: each professor's ratings and reviews.
 
+Every section is filed under its course's code today. The catalog's "Formerly" notes and
+old_codes.py say which codes changed. The codes nobody has settled yet are printed at the end.
+
 It also writes data/same_name_report.md, the names that may be two professors (see same_names.py).
 """
 
@@ -18,11 +21,12 @@ import time
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, NamedTuple, TypedDict
+from typing import Any, NamedTuple, NotRequired, TypedDict
 
-from course_titles import TitleSources, full_titles
+from course_titles import TitleSources, abbreviates, full_titles, words
 from collectors.common_format import RAW_DIR, term_key
 from departments import SHARED_UNITS, is_department, written_out
+from old_codes import KEPT, MOVED, RENAMED_SUBJECTS
 from professor_names import MatchKey, display_name, match_key
 from same_names import Collected, SameName, write_report
 
@@ -32,15 +36,16 @@ PROFESSORS_FILE = DATA_DIR / "professors.json"
 SPLITS_FILE = DATA_DIR / "professor_splits.json"
 REPORT_FILE = DATA_DIR / "same_name_report.md"
 
-# Courses UTSA gave a new number, old to new. Their old sections are filed under the new one.
-RENUMBERED = {"CS 1714": "CS 2713"}
-
 # A name that is two people: {display name: {each person's name: [their departments]}}.
 Splits = dict[str, dict[str, list[str]]]
 
 
 class SectionKey(NamedTuple):
-    """What tells one section from every other, in every source that has sections."""
+    """What tells one section from every other, in every source that has sections.
+
+    The course is the code it was taught under, even if that changed since. BIO 1033 is NDRB 1033
+    now, and in Fall 2022 both had a section 001.
+    """
 
     course: str  # "CS 2123"
     term: str  # "Fall 2025"
@@ -56,6 +61,9 @@ class Section(TypedDict):
     grades: dict[str, int] | None  # grade -> how many students got it
     instructorEvaluation: float | None
     courseEvaluation: float | None
+    oldCode: NotRequired[
+        str
+    ]  # the code it was taught under, only when that changed since
 
 
 class Course(TypedDict):
@@ -84,11 +92,6 @@ def load_splits() -> Splits:
     return read_json(SPLITS_FILE) if SPLITS_FILE.exists() else {}
 
 
-def current_code(course: str) -> str:
-    """The course's code today: "CS 1714" -> "CS 2713"."""
-    return RENUMBERED.get(course, course)
-
-
 def former_codes(course: str, description: str) -> list[str]:
     """The codes a course had before, from the "Formerly" notes in its catalog description:
     "(Formerly CS 1723 and CS 2124. Credit can only ...)" -> ["CS 1723", "CS 2124"].
@@ -107,6 +110,116 @@ def former_codes(course: str, description: str) -> list[str]:
             if code != course and code not in old_codes:
                 old_codes.append(code)
     return old_codes
+
+
+def same_course_codes(course: str, description: str) -> set[str]:
+    """The codes a catalog description says are the same course: "(Same as ME 3273.)" -> {"ME 3273"}.
+    Sometimes it only says "Credit cannot be earned for both CME 2303 and CME 3303."."""
+    notes = re.findall(r"(?:Same as|[Cc]redit can)[^.;)]*", description)
+    return set(re.findall(r"\b[A-Z]{2,4} \d{4}\b", " ".join(notes))) - {course}
+
+
+def with_new_subject(code: str) -> str:
+    """The code with its subject's new name, if it got one: "IS 5143" -> "ISC 5143"."""
+    subject, space, number = code.partition(" ")
+    return RENAMED_SUBJECTS.get(subject, subject) + space + number
+
+
+def catalog_courses(catalog: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every (code, course) in the catalog. Colleges have courses, and so do their departments."""
+    for name, inside in catalog.items():
+        if name == "courses":
+            yield from inside.items()
+        elif isinstance(inside, dict):
+            yield from catalog_courses(inside)
+
+
+class CourseCodes:
+    """What a course's code is today, from old_codes.py and the catalog's "Formerly" notes."""
+
+    def __init__(self, catalog: dict[str, Any]):
+        self.titles: dict[str, str] = {}  # each course in the catalog -> its title
+        # old code -> the courses whose notes name it
+        self.named_by: dict[str, list[str]] = {}
+        # code -> the courses that say they're the same course
+        self.same_as: dict[str, set[str]] = defaultdict(set)
+        for catalog_code, course in catalog_courses(catalog):
+            code = with_new_subject(catalog_code)
+            self.titles[code] = course["title"]
+            for old_code in former_codes(code, course["description"] or ""):
+                new_codes = self.named_by.setdefault(old_code, [])
+                if code not in new_codes:  # Some courses are in the catalog twice.
+                    new_codes.append(code)
+            for same_code in same_course_codes(code, course["description"] or ""):
+                self.same_as[same_code].add(code)
+
+        # (old subject, new subject) -> how many courses are known to have moved between them
+        self.subject_moves: Counter[tuple[str, str]] = Counter()
+        for old_code in set(self.named_by) | set(MOVED):
+            for new_code in self.current(old_code):
+                if new_code != old_code:
+                    self.subject_moves[old_code.split()[0], new_code.split()[0]] += 1
+
+    def current(self, code: str) -> list[str]:
+        """The course's code today: "BIO 1033" -> ["NDRB 1033"]. Two codes if it became two
+        courses, and the same code if it didn't change or isn't settled yet."""
+        if code in MOVED:
+            return MOVED[code]
+        if code in KEPT:
+            return [code]
+        if with_new_subject(code) != code:
+            return [with_new_subject(code)]
+        new_codes = self.named_by.get(code, [])
+        # An old code the catalog still lists may be a course of its own, so a person decides.
+        if len(new_codes) == 1 and code not in self.titles:
+            return new_codes
+        return [code]
+
+    def could_be(self, code: str, titles: set[str]) -> list[str]:
+        """The courses an unsettled code might be now, or [] when there's nothing to settle.
+        `titles` are the ones its sections had."""
+        if code in MOVED or code in KEPT or with_new_subject(code) != code:
+            return []
+        # A code that others moved to is a new one, even if the catalog doesn't have it yet.
+        if any(code in new_codes for new_codes in MOVED.values()):
+            return []
+        new_codes = self.named_by.get(code, [])
+        if new_codes:
+            return new_codes if self.current(code) == [code] else []
+        if code in self.titles:
+            return []
+        return [
+            new_code
+            for new_code in self.titles
+            if self.looks_like(old_code=code, new_code=new_code, old_titles=titles)
+        ]
+
+    def looks_like(self, old_code: str, new_code: str, old_titles: set[str]) -> bool:
+        """True when an old code may have become this catalog course, though no "Formerly" note
+        says so."""
+        # The new course's description says "Same as ME 3273".
+        if new_code in self.same_as.get(old_code, set()):
+            return True
+
+        old_subject, _, old_number = old_code.partition(" ")
+        new_subject, _, new_number = new_code.partition(" ")
+        # HUM 4023 and FMS 4023: the same number, and other HUM courses moved to FMS. One other
+        # course isn't enough, that can be a coincidence.
+        if old_number == new_number:
+            return self.subject_moves[old_subject, new_subject] >= 2
+
+        # CS 6253 and CS 6273: the same title in the same subject. A graduate course (5000 and up)
+        # often has the title of an undergraduate one, so those two aren't compared.
+        same_level = (old_number >= "5000") == (new_number >= "5000")
+        new_title = self.titles[new_code]
+        return (
+            old_subject == new_subject
+            and same_level
+            and any(
+                words(title) == words(new_title) or abbreviates(title, new_title)
+                for title in old_titles
+            )
+        )
 
 
 def split_cross_listed(course: str, section: str) -> list[tuple[str, str]]:
@@ -145,9 +258,9 @@ def sections_of(
     info: dict[str, Any],
 ) -> Iterator[tuple[str, dict[str, Any], dict[str, Any]]]:
     """One professor's sections in the grade or Bluebook file, as (course code, course, section)."""
-    for raw_course, course in info["courses"].items():
+    for code, course in info["courses"].items():
         for section in course["sections"]:
-            yield current_code(raw_course), course, section
+            yield code, course, section
 
 
 def syllabus_rows(instructor: dict[str, Any]) -> list[tuple[SectionKey, str, str]]:
@@ -159,7 +272,7 @@ def syllabus_rows(instructor: dict[str, Any]) -> list[tuple[SectionKey, str, str
             cross_listed = split_cross_listed(raw_course, posted["section"])
             titles = split_cross_listed_title(course["title"], len(cross_listed))
             for (one_course, one_section), title in zip(cross_listed, titles):
-                key = SectionKey(current_code(one_course), posted["term"], one_section)
+                key = SectionKey(one_course, posted["term"], one_section)
                 rows.append((key, title, posted["syllabusCode"]))
     return rows
 
@@ -200,7 +313,12 @@ def reviewed_numbers(profile: dict[str, Any]) -> set[str]:
 
 
 def taught_numbers(professor: Professor) -> set[str]:
-    return {course.split()[-1] for course in professor["courses"]}
+    """The numbers of a professor's courses, and the old ones: a review can still say CS 1714."""
+    codes = set(professor["courses"])
+    for course in professor["courses"].values():
+        for sections in course["semesters"].values():
+            codes |= {each["oldCode"] for each in sections if "oldCode" in each}
+    return {code.split()[-1] for code in codes}
 
 
 def teaches_in(professor: Professor, subject: str) -> bool:
@@ -214,7 +332,8 @@ def reviews_their_courses(profile: dict[str, Any], professor: Professor) -> bool
 
 def newest_title(semesters: dict[str, list[Section]]) -> str:
     """The course's name in the newest semester it was taught. Courses get renamed: CS 2713 was
-    "Computer Programming II" back when its sections were CS 1714."""
+    "Computer Programming II" back when its sections were CS 1714. The semesters have to be in
+    order already, oldest first."""
     newest_sections = list(semesters.values())[-1]
     return newest_sections[0]["title"]
 
@@ -274,8 +393,9 @@ def person_teaching(department: str, by_department: dict[str, str], name: str) -
 class Combiner:
     """Builds every professor's courses and sections, one source at a time. Grades go in first."""
 
-    def __init__(self, splits: Splits | None = None):
+    def __init__(self, splits: Splits | None = None, catalog: Collected | None = None):
         self.splits = splits or {}
+        self.codes = CourseCodes(catalog or {})
         self.professors: dict[str, Professor] = {}  # by display name
         # match key -> the display names of the professors it matches
         self.names: dict[MatchKey | None, list[str]] = {}
@@ -309,20 +429,24 @@ class Combiner:
         if len(matches) == 1 or course is None:
             return matches[0]
 
-        subject = course.split()[0]
+        codes = self.codes.current(course)
         teaches_course = [
-            match for match in matches if course in self.professors[match]["courses"]
+            match
+            for match in matches
+            if any(code in self.professors[match]["courses"] for code in codes)
         ]
         teaches_subject = [
-            match for match in matches if teaches_in(self.professors[match], subject)
+            match
+            for match in matches
+            if any(
+                teaches_in(self.professors[match], code.split()[0]) for code in codes
+            )
         ]
         return (teaches_course or teaches_subject or matches)[0]
 
     def add_section(self, professor: str, key: SectionKey, title: str) -> Section:
         """The section with this key. It's made, under this professor, if no source had it yet."""
         if key not in self.sections:
-            courses = self.professors[professor]["courses"]
-            semesters = courses.setdefault(key.course, {"semesters": {}})["semesters"]
             section: Section = {
                 "section": key.section,
                 "title": title,  # Topics courses (like ARC 3433) have a different one per section.
@@ -331,7 +455,15 @@ class Combiner:
                 "instructorEvaluation": None,
                 "courseEvaluation": None,
             }
-            semesters.setdefault(key.term, []).append(section)
+            current_codes = self.codes.current(key.course)
+            if current_codes != [key.course]:
+                section["oldCode"] = key.course
+            courses = self.professors[professor]["courses"]
+            # A course that became two gets this same section in both, not a copy. So the scores and
+            # syllabus added to it later show up in both.
+            for code in current_codes:
+                semesters = courses.setdefault(code, {"semesters": {}})["semesters"]
+                semesters.setdefault(key.term, []).append(section)
             self.sections[key] = section
             self.owners[key] = professor
         return self.sections[key]
@@ -398,6 +530,7 @@ class Combiner:
                     # A syllabus only makes a new section in a term that has no grades yet.
                     if key.term in graded_terms:
                         continue
+                    # Every row is the same instructor, so the first professor found is kept.
                     professor = professor or self.find_professor(
                         instructor["name"], key.course
                     )
@@ -440,6 +573,25 @@ class Combiner:
             changed += title != section["title"]
             section["title"] = title
         return changed
+
+    def unsettled_codes(self) -> list[str]:
+        """A line for each course code that still has to go in old_codes.py."""
+        titles: dict[str, Counter[str]] = defaultdict(Counter)
+        for key, section in self.sections.items():
+            titles[key.course][section["title"]] += 1
+
+        lines = []
+        for code in sorted(titles):
+            could_be = self.codes.could_be(code, set(titles[code]))
+            if could_be:
+                usual_title = titles[code].most_common(1)[0][0]
+                courses = " or ".join(
+                    f"{new} {self.codes.titles[new]}" for new in could_be
+                )
+                lines.append(
+                    f"{code} {usual_title} ({titles[code].total()} sections): {courses}?"
+                )
+        return lines
 
     def sorted_output(self) -> dict[str, dict[str, Any]]:
         """Every professor as professors.json has them, with semesters oldest first and each
@@ -495,6 +647,15 @@ def print_summary(
     report = REPORT_FILE.relative_to(DATA_DIR.parent)
     print(f"{len(same_names)} names may be two professors: see {report}")
 
+    moved = [
+        key.course for key, section in combiner.sections.items() if "oldCode" in section
+    ]
+    print(f"new course codes: {len(set(moved))} courses, {len(moved)} sections")
+    unsettled = combiner.unsettled_codes()
+    print(f"{len(unsettled)} course codes to settle in pipeline/old_codes.py")
+    for line in unsettled:
+        print(f"  {line}")
+
 
 def combine_data() -> None:
     start = time.perf_counter()
@@ -504,7 +665,7 @@ def combine_data() -> None:
     syllabi = load_collected("simple_syllabus_data.json")
     splits = load_splits()
 
-    combiner = Combiner(splits)
+    combiner = Combiner(splits, load_collected("catalog_data.json"))
     combiner.add_grades(grades)
     combiner.add_bluebook(bluebook)
     combiner.add_syllabi(syllabi, terms_with_grades(grades))
