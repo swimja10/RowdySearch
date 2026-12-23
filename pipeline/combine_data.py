@@ -1,6 +1,7 @@
 """Merges the four collected sources into data/professors.json, which the extension and the site read.
 It also writes data/combined_data.json: the professors, with the catalog's courses and colleges.
-A course the catalog doesn't list is only in that file if it was taught recently.
+A course the catalog doesn't list is only in that file if it was taught recently. A course's title
+is in the course list, so a professor's course has no courseName there.
 
     python3 pipeline/combine_data.py
 
@@ -25,7 +26,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, NamedTuple, NotRequired, TypedDict
 
-from course_titles import TitleSources, abbreviates, full_titles, words
+from course_titles import CUT_OFF_AT, TitleSources, abbreviates, full_titles, words
 from collectors.common_format import RAW_DIR, term_key
 from departments import SHARED_UNITS, is_department, written_out
 from old_codes import KEPT, MOVED, RENAMED_SUBJECTS
@@ -102,6 +103,7 @@ class CatalogCourse(TypedDict):
     labHours: int | None
     transferNumber: str | None  # the Texas common course number, "COSC 2336"
     description: str | None
+    formerTitles: list[str]
     formerCodes: list[str]
     homes: list[Home]  # usually one, but DA 6213 is in two colleges
 
@@ -137,6 +139,22 @@ def former_codes(course: str, description: str) -> list[str]:
             if code != course and code not in old_codes:
                 old_codes.append(code)
     return old_codes
+
+
+def former_titles(description: str) -> list[str]:
+    """The titles a course had before, from the notes in its catalog description:
+    '(Formerly titled "Developmental Psychology.")' -> ["Developmental Psychology"]."""
+    old_titles: list[str] = []
+    # "Formally" is the catalog's own typo.
+    for note in re.findall(r"(?:Formerly|Formally|Previously) [Tt]itled:? *(.*)", description):
+        # Most are in quotes, and a course can have two: "Title A" and "Title B".
+        quoted = re.match(r'["“][^"”]+["”](?: and ["“][^"”]+["”])*', note)
+        if quoted:
+            titles = re.findall(r'["“]([^"”]+)["”]', quoted[0])
+        else:
+            titles = re.findall(r"^[^.)]+", note)
+        old_titles += [title.strip(" .") for title in titles]
+    return old_titles
 
 
 def same_course_codes(course: str, description: str) -> set[str]:
@@ -708,6 +726,7 @@ def get_courses(
                             "labHours": course["lab_hours"],
                             "transferNumber": course["transfer_number"],
                             "description": course["description"],
+                            "formerTitles": former_titles(course["description"]),
                             "formerCodes": get_former_codes(
                                 code, catalog_code, course["description"], codes, moved
                             ),
@@ -761,6 +780,7 @@ def unlisted_courses(
                 "labHours": None,
                 "transferNumber": None,
                 "description": None,
+                "formerTitles": [],
                 "formerCodes": [],
                 "homes": [],
             }
@@ -793,6 +813,40 @@ def check_courses_listed(
     missing = taught - set(courses)
     if missing:
         raise ValueError(f"Not in the course list: {sorted(missing)}.")
+
+
+def section_title(title: str, catalog_title: str) -> str:
+    """The catalog's title, when a section's title is a short form of it: "Sustainable Land Use Mgmt".
+    Any other title stays, because it can be the topic of a topics course."""
+    cut_off = len(title.strip()) in (CUT_OFF_AT - 1, CUT_OFF_AT)
+    if words(title) == words(catalog_title) or abbreviates(
+        title, catalog_title, cut_off
+    ):
+        return catalog_title
+    return title
+
+
+def with_catalog_titles(
+    professors: dict[str, dict[str, Any]], courses: dict[str, CatalogCourse]
+) -> tuple[dict[str, dict[str, Any]], int]:
+    """The professors with no courseName on their courses, and the catalog's titles on their
+    sections. Also returns how many section titles changed."""
+    output = {}
+    changed = 0
+    for name, professor in professors.items():
+        new_courses = {}
+        for code, course in professor["courses"].items():
+            semesters = {}
+            for term, sections in course["semesters"].items():
+                semesters[term] = []
+                for section in sections:
+                    title = section_title(section["title"], courses[code]["title"])
+                    changed += title != section["title"]
+                    # A copy, because professors.json has the same section.
+                    semesters[term].append({**section, "title": title})
+            new_courses[code] = {"semesters": semesters}
+        output[name] = {**professor, "courses": new_courses}
+    return output, changed
 
 
 def print_summary(
@@ -859,6 +913,7 @@ def combine_data() -> None:
     all_courses = courses | kept
     listed = without_courses(professors, removed)
     check_courses_listed(listed, all_courses)
+    listed, catalog_titles = with_catalog_titles(listed, all_courses)
     combined = {"colleges": colleges, "courses": all_courses, "professors": listed}
     with open(COMBINED_FILE, "w", encoding="utf-8") as file:
         json.dump(combined, file, separators=(",", ":"), ensure_ascii=False)
@@ -881,6 +936,10 @@ def combine_data() -> None:
     print(
         f"not in the catalog: {len(kept)} courses kept, {len(removed)} removed | "
         f"{len(professors) - len(listed)} professors removed"
+    )
+    with_old_titles = sum(bool(course["formerTitles"]) for course in courses.values())
+    print(
+        f"catalog titles: {catalog_titles} sections | with old titles: {with_old_titles} courses"
     )
     print(f"Took {time.perf_counter() - start:.1f}s")
 

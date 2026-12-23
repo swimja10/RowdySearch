@@ -12,8 +12,9 @@ from collections import Counter
 import pytest
 
 from combine_data import (
-    KEPT, MOVED, Combiner, check_courses_listed, former_codes, get_colleges, get_courses, get_moved_codes,
-    main_department, split_cross_listed_title, taught_numbers, unlisted_courses, without_courses,
+    KEPT, MOVED, Combiner, check_courses_listed, former_codes, former_titles, get_colleges, get_courses,
+    get_moved_codes, main_department, split_cross_listed_title, taught_numbers, unlisted_courses,
+    with_catalog_titles, without_courses,
 )
 from course_titles import abbreviates, full_titles
 from same_names import find_same_names
@@ -464,6 +465,7 @@ def test_a_course_has_what_the_catalog_says():
         "labHours": 0,
         "transferNumber": "COSC 2336",
         "description": CS_2123,
+        "formerTitles": [],
         "formerCodes": ["CS 1723", "CS 2124"],
         "homes": [{"college": COMPUTING, "department": "Department of Computer Science"}],
     }
@@ -478,6 +480,36 @@ def test_a_course_in_two_places_has_both():
         {"college": BUSINESS, "department": None},
         {"college": COMPUTING, "department": "Department of Statistics and Data Science"},
     ]
+
+
+@pytest.mark.parametrize("note, titles", [
+    # PSY 2503, with curly quotes.
+    ("(Formerly titled “Developmental Psychology.”) This course has Differential Tuition.", ["Developmental Psychology"]),
+    # MGT 4943 has two.
+    ('(Previously titled "Managing Effective Teams and Resolving Conflict" and "Managing Teams and Avoiding Conflict".)',
+     ["Managing Effective Teams and Resolving Conflict", "Managing Teams and Avoiding Conflict"]),
+    # ISC 4143: the catalog's typo, and an old code after the title.
+    ('(Formally titled "Wide Area Networks." Formerly IS 4143.)', ["Wide Area Networks"]),
+    # EE 3533 has a colon.
+    ('(Formerly titled: "Probability and Stochastic Processes." Same as CPE 3533.)', ["Probability and Stochastic Processes"]),
+    # ISC 3543 has a capital T.
+    ('(Formerly Titled: "Cyber Analytics Policy, Law and Ethics." Formerly IS 3543.)', ["Cyber Analytics Policy, Law and Ethics"]),
+    # CME 4264 has no quotes.
+    ("(Formerly titled Product and Process Design. Same as CME 4263.)", ["Product and Process Design"]),
+    # NDRB 1033 only has an old code.
+    ("Formerly BIO 1033.", []),
+])
+def test_a_formerly_titled_note_gives_the_old_titles(note, titles):
+    assert former_titles(note) == titles
+
+
+def test_the_course_list_has_a_courses_old_titles():
+    note = "(Formerly titled “Developmental Psychology.”)"
+    colleges = {"A college": {"subjects": {"PSY": {"name": "Psychology", "courses": {
+        "PSY 2503": listed("Lifespan Developmental Psychology", note),
+    }}}, "departments": {}}}
+    courses = get_courses(colleges, Combiner(catalog=colleges).codes, {})
+    assert courses["PSY 2503"]["formerTitles"] == ["Developmental Psychology"]
 
 
 def test_an_old_code_no_note_names_is_added():
@@ -540,6 +572,7 @@ def test_a_course_taught_recently_is_kept_with_only_a_title():
         "labHours": None,
         "transferNumber": None,
         "description": None,
+        "formerTitles": [],
         "formerCodes": [],
         "homes": [],
     }}
@@ -578,3 +611,33 @@ def test_a_course_missing_from_the_course_list_stops_the_run():
         check_courses_listed(PROFESSORS, course_list())
     kept, removed = unlisted_courses(PROFESSORS, course_list())
     check_courses_listed(without_courses(PROFESSORS, removed), course_list() | kept)
+
+# ---------------------------------------------------------------- the catalog's titles
+
+
+@pytest.mark.parametrize("title, catalog_title, expected", [
+    # GES 3683 is abbreviated, and GBA 4023 is cut off at 30 characters.
+    ("Sustainable Land Use Mgmt", "Sustainable Land Use Management", "Sustainable Land Use Management"),
+    ("Conducting Innovative Research", "Conducting Innovative Research and Discovery", "Conducting Innovative Research and Discovery"),
+    # PAD 5363: the same words, written another way.
+    ("Public Budgeting & Finance", "Public Budgeting and Finance", "Public Budgeting and Finance"),
+    # CRJ 6303 is a topic, and BAN 3053 is an old title.
+    ("Policing and the Law", "Seminar on Topics in Policing", "Policing and the Law"),
+    ("Management Science and Operations Technology", "Business Modeling and Optimization", "Management Science and Operations Technology"),
+])
+def test_only_a_short_form_becomes_the_catalogs_title(title, catalog_title, expected):
+    professors = {"A": taught(("ANY 1003", "Fall 2025", title))}
+    output, changed = with_catalog_titles(professors, {"ANY 1003": {"title": catalog_title}})
+    assert output["A"]["courses"]["ANY 1003"]["semesters"]["Fall 2025"][0]["title"] == expected
+    assert changed == (title != expected)
+
+
+def test_a_professors_course_has_no_course_name():
+    professors = {"A": taught(("GES 3683", "Summer 2026", "Sustainable Land Use Mgmt"))}
+    professors["A"]["courses"]["GES 3683"]["courseName"] = "Sustainable Land Use Mgmt"
+    output, _ = with_catalog_titles(professors, {"GES 3683": {"title": "Sustainable Land Use Management"}})
+    assert set(output["A"]["courses"]["GES 3683"]) == {"semesters"}
+    # professors.json still has the courseName and the section's own title.
+    course = professors["A"]["courses"]["GES 3683"]
+    assert course["courseName"] == "Sustainable Land Use Mgmt"
+    assert course["semesters"]["Summer 2026"][0]["title"] == "Sustainable Land Use Mgmt"
