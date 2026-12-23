@@ -1,5 +1,6 @@
 """Merges the four collected sources into data/professors.json, which the extension and the site read.
-It also writes data/combined_data.json: the same professors, with the catalog's courses and colleges.
+It also writes data/combined_data.json: the professors, with the catalog's courses and colleges.
+A course the catalog doesn't list is only in that file if it was taught recently.
 
     python3 pipeline/combine_data.py
 
@@ -37,6 +38,9 @@ COMBINED_FILE = DATA_DIR / "combined_data.json"
 # Names confirmed to be two different professors, written down by hand. See same_names.py.
 SPLITS_FILE = DATA_DIR / "professor_splits.json"
 REPORT_FILE = DATA_DIR / "same_name_report.md"
+
+# A course the catalog doesn't list is kept if it was taught in one of this many newest terms.
+RECENT_TERMS = 3
 
 # A name that is two people: {display name: {each person's name: [their departments]}}.
 Splits = dict[str, dict[str, list[str]]]
@@ -92,12 +96,12 @@ class CatalogCourse(TypedDict):
     """A course as combined_data.json has it. What the catalog doesn't give stays None."""
 
     title: str
-    subject: str  # "Computer Science"
-    creditHours: int
+    subject: str | None  # "Computer Science"
+    creditHours: int | None
     lectureHours: int | None
     labHours: int | None
     transferNumber: str | None  # the Texas common course number, "COSC 2336"
-    description: str
+    description: str | None
     formerCodes: list[str]
     homes: list[Home]  # usually one, but DA 6213 is in two colleges
 
@@ -715,6 +719,82 @@ def get_courses(
     return courses
 
 
+def unlisted_title(sections: list[Section]) -> str:
+    """The title of a course the catalog doesn't list, from its sections in its newest term."""
+    titles = [section["title"] for section in sections]
+    # "Music Studio Class: Voice" and "Music Studio Class: Piano" are both "Music Studio Class".
+    if len(set(titles)) > 1:
+        titles = [title.split(":")[0].strip() for title in titles]
+    counts = Counter(titles)
+    # The most sections, and the first in the alphabet when two tie, so it's the same every run.
+    return min(counts, key=lambda title: (-counts[title], title))
+
+
+def unlisted_courses(
+    professors: dict[str, dict[str, Any]], courses: dict[str, CatalogCourse]
+) -> tuple[dict[str, CatalogCourse], set[str]]:
+    """The courses professors have that the catalog doesn't list: the ones to keep, with only a
+    title, and the codes to remove. A course is kept if anybody taught it recently."""
+    terms: set[str] = set()
+    # course -> term -> its sections that term, from every professor
+    unlisted: dict[str, dict[str, list[Section]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for professor in professors.values():
+        for code, course in professor["courses"].items():
+            terms.update(course["semesters"])
+            if code not in courses:
+                for term, sections in course["semesters"].items():
+                    unlisted[code][term].extend(sections)
+    recent_terms = sorted(terms, key=term_key)[-RECENT_TERMS:]
+
+    kept: dict[str, CatalogCourse] = {}
+    removed: set[str] = set()
+    for code, semesters in unlisted.items():
+        newest_term = max(semesters, key=term_key)
+        if newest_term in recent_terms:
+            kept[code] = {
+                "title": unlisted_title(semesters[newest_term]),
+                "subject": None,
+                "creditHours": None,
+                "lectureHours": None,
+                "labHours": None,
+                "transferNumber": None,
+                "description": None,
+                "formerCodes": [],
+                "homes": [],
+            }
+        else:
+            removed.add(code)
+    return kept, removed
+
+
+def without_courses(
+    professors: dict[str, dict[str, Any]], removed: set[str]
+) -> dict[str, dict[str, Any]]:
+    """The professors without the removed courses. One with no course left is removed too."""
+    output = {}
+    for name, professor in professors.items():
+        courses = {
+            code: course
+            for code, course in professor["courses"].items()
+            if code not in removed
+        }
+        if courses:
+            output[name] = {**professor, "courses": courses}
+    return output
+
+
+def check_courses_listed(
+    professors: dict[str, dict[str, Any]], courses: dict[str, CatalogCourse]
+) -> None:
+    """Stops the run when a professor has a course that isn't in the course list."""
+    taught = {code for each in professors.values() for code in each["courses"]}
+    missing = taught - set(courses)
+    if missing:
+        raise ValueError(f"Not in the course list: {sorted(missing)}.")
+
+
 def print_summary(
     professors: dict[str, dict[str, Any]],
     combiner: Combiner,
@@ -774,7 +854,12 @@ def combine_data() -> None:
 
     with open(PROFESSORS_FILE, "w", encoding="utf-8") as file:
         json.dump(professors, file, separators=(",", ":"), ensure_ascii=False)
-    combined = {"colleges": colleges, "courses": courses, "professors": professors}
+
+    kept, removed = unlisted_courses(professors, courses)
+    all_courses = courses | kept
+    listed = without_courses(professors, removed)
+    check_courses_listed(listed, all_courses)
+    combined = {"colleges": colleges, "courses": all_courses, "professors": listed}
     with open(COMBINED_FILE, "w", encoding="utf-8") as file:
         json.dump(combined, file, separators=(",", ":"), ensure_ascii=False)
     same_names = write_report(REPORT_FILE, grades, bluebook, syllabi, splits)
@@ -788,13 +873,15 @@ def combine_data() -> None:
     )
     two_homes = sum(len(each) > 1 for each in homes)
     with_old_codes = sum(bool(course["formerCodes"]) for course in courses.values())
-    taught = {code for each in professors.values() for code in each["courses"]}
     print(f"catalog: {len(colleges)} colleges | {departments} departments")
     print(
         f"catalog courses: {len(courses)} | no department: {no_department} | "
         f"two homes: {two_homes} | with old codes: {with_old_codes}"
     )
-    print(f"{len(taught - set(courses))} courses taught aren't in the catalog")
+    print(
+        f"not in the catalog: {len(kept)} courses kept, {len(removed)} removed | "
+        f"{len(professors) - len(listed)} professors removed"
+    )
     print(f"Took {time.perf_counter() - start:.1f}s")
 
 

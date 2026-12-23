@@ -12,8 +12,8 @@ from collections import Counter
 import pytest
 
 from combine_data import (
-    KEPT, MOVED, Combiner, former_codes, get_colleges, get_courses, get_moved_codes, main_department,
-    split_cross_listed_title, taught_numbers,
+    KEPT, MOVED, Combiner, check_courses_listed, former_codes, get_colleges, get_courses, get_moved_codes,
+    main_department, split_cross_listed_title, taught_numbers, unlisted_courses, without_courses,
 )
 from course_titles import abbreviates, full_titles
 from same_names import find_same_names
@@ -501,3 +501,80 @@ def test_a_college_has_the_names_of_its_departments():
         "departments": ["Department of Management", "Department of Operations and Analytics"],
     }
     assert get_colleges(COLLEGES)[ENGINEERING] == {"departments": []}
+
+# ---------------------------------------------------------------- courses the catalog doesn't list
+
+
+def taught(*sections):
+    """A professor as sorted_output has them, from (code, term, title) for each section."""
+    courses = {}
+    for code, term, title in sections:
+        semesters = courses.setdefault(code, {"semesters": {}})["semesters"]
+        semesters.setdefault(term, []).append({"title": title})
+    return {"department": None, "courses": courses, "rmp": []}
+
+
+# Real courses, terms and titles. Only CS 2123 is in the catalog. The newest three terms are 2026's.
+PROFESSORS = {
+    "Listed": taught(("CS 2123", "Summer 2026", "Data Structures"), ("CS 2123", "Fall 2026", "Data Structures")),
+    "Recent": taught(
+        ("MS 4313", "Spring 2025", "Six Sigma and Lean Operations"),
+        ("MS 4313", "Spring 2026", "Six Sigma and Lean Operations"),
+    ),
+    "Both": taught(
+        ("CS 2123", "Fall 2026", "Data Structures"),
+        ("CS 5583", "Spring 2025", "Kernel Concepts and Programming"),
+        ("MS 4313", "Fall 2022", "Six Sigma and Lean Operations"),
+    ),
+    "Nothing left": taught(("PLGL 0200", "Summer 2023", "Paralegal Certificate II")),
+}
+
+
+def test_a_course_taught_recently_is_kept_with_only_a_title():
+    kept, _ = unlisted_courses(PROFESSORS, course_list())
+    assert kept == {"MS 4313": {
+        "title": "Six Sigma and Lean Operations",
+        "subject": None,
+        "creditHours": None,
+        "lectureHours": None,
+        "labHours": None,
+        "transferNumber": None,
+        "description": None,
+        "formerCodes": [],
+        "homes": [],
+    }}
+
+
+def test_a_course_not_taught_recently_is_removed():
+    _, removed = unlisted_courses(PROFESSORS, course_list())
+    assert removed == {"CS 5583", "PLGL 0200"}
+    # The old MS 4313 section stays, because somebody else taught that course recently.
+    assert set(without_courses(PROFESSORS, removed)["Both"]["courses"]) == {"CS 2123", "MS 4313"}
+    # professors.json still has the course.
+    assert "CS 5583" in PROFESSORS["Both"]["courses"]
+
+
+def test_a_professor_with_no_course_left_is_removed():
+    _, removed = unlisted_courses(PROFESSORS, course_list())
+    assert set(without_courses(PROFESSORS, removed)) == {"Listed", "Recent", "Both"}
+
+
+@pytest.mark.parametrize("sections, title", [
+    # Every section has its own title: the part they share.
+    ([("Fall 2026", "Music Studio Class: Voice"), ("Fall 2026", "Music Studio Class: Piano")], "Music Studio Class"),
+    # One title in the newest term is used whole, whatever the older terms had.
+    ([("Spring 2024", "Ind Study-Management Science"), ("Summer 2026", "Ind Study-OSCM")], "Ind Study-OSCM"),
+    ([("Fall 2026", "Music Studio Class: Voice")], "Music Studio Class: Voice"),
+    # Titles that still differ: the most common one.
+    ([("Spring 2024", "Ind Study-Management Science"), *[("Spring 2024", "Ind Study-OSCM")] * 2], "Ind Study-OSCM"),
+])
+def test_a_kept_courses_title_comes_from_its_newest_term(sections, title):
+    kept, _ = unlisted_courses({"A": taught(*(("MUS 5500", *each) for each in sections))}, {})
+    assert kept["MUS 5500"]["title"] == title
+
+
+def test_a_course_missing_from_the_course_list_stops_the_run():
+    with pytest.raises(ValueError, match="CS 5583"):
+        check_courses_listed(PROFESSORS, course_list())
+    kept, removed = unlisted_courses(PROFESSORS, course_list())
+    check_courses_listed(without_courses(PROFESSORS, removed), course_list() | kept)
