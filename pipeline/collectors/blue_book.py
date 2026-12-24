@@ -16,6 +16,7 @@ BLUEBOOK_URL = "https://bluebook.utsa.edu/"
 BLUEBOOK_FILE = "bluebook_data.json"
 # the answers that mean Bluebook is turning us away, or wants fewer requests
 REFUSALS = (401, 403, 429, 503)
+SECONDS_BETWEEN = 0.2  # each worker waits this long before each request
 
 # The names of the boxes and buttons in Bluebook's form
 SEARCH = "ctl00$MainContentSearchQuery$searchCriteriaEntry$"
@@ -91,6 +92,17 @@ def report_progress(total: int, every: int = 100) -> None:
         print(f"{done} of {total} searched | ~{remaining:.0f} min left")
 
 
+class Stopped(Exception):
+    """Another worker had to stop, so this one does too."""
+
+
+def wait_for_turn() -> None:
+    """Goes before every request: a short pause, or the end of the run."""
+    if stopped is not None and stopped.value:
+        raise Stopped
+    time.sleep(SECONDS_BETWEEN)
+
+
 def clean(text: str) -> str:
     """Turns line breaks, double spaces and non-breaking spaces into single spaces."""
     return " ".join(text.split())
@@ -111,6 +123,7 @@ def is_refusal(error: Exception) -> bool:
 
 def open_bluebook() -> tuple[requests.Session, BeautifulSoup]:
     """Starts a new visit to Bluebook. Every search is sent from the page it returns."""
+    wait_for_turn()
     session: requests.Session = requests.Session()
     return session, read_response(session.get(BLUEBOOK_URL, timeout=60))
 
@@ -143,6 +156,7 @@ def click(
 
     fields.update(changes or {})
     fields["__EVENTTARGET"] = button
+    wait_for_turn()
     return read_response(session.post(BLUEBOOK_URL, data=fields, timeout=60))
 
 
@@ -299,6 +313,8 @@ def scrape_professor(
         page = click_past_courses(session, page)
         expected: int = read_number(page, TOTAL_ROWS)
         seen |= page_through(session, page, data, verbose)
+        if expected and not seen:
+            raise ValueError(f"Bluebook has {expected} rows, but none could be read")
         if verbose:
             print(f"  {professor}: pass {attempt} | {len(seen)} of {expected} rows")
         if len(seen) >= expected:
@@ -321,8 +337,6 @@ def scrape_data_chunk(
     try:
         session, home = open_bluebook()
         for professor in professors:
-            if stopped.value:
-                break
             complete: bool = True  # a professor that fails goes in failed, not short
             try:
                 complete = scrape_professor(session, home, data, professor)
@@ -330,12 +344,13 @@ def scrape_data_chunk(
                 if is_refusal(error):
                     raise
                 print(
-                    f"[worker {worker_id}] {professor} failed ({type(error).__name__}), retrying once"
+                    f"[worker {worker_id}] {professor} failed ({error}), retrying once"
                 )
                 session, home = open_bluebook()
                 try:
                     complete = scrape_professor(session, home, data, professor)
-                except (requests.RequestException, ValueError) as second_error:
+                # A page that's missing something twice has changed: that error stops the run
+                except requests.RequestException as second_error:
                     if is_refusal(second_error):
                         raise
                     failed.append(professor)
@@ -343,8 +358,11 @@ def scrape_data_chunk(
             if not complete:
                 short.append(professor)
             report_progress(total)
+    except Stopped:
+        pass
     except Exception:
-        # Bluebook refused or can't be reached. Nobody asks it again, and nothing is saved
+        # Bluebook refused, can't be reached, or changed its page. Nobody asks it again, and
+        # nothing is saved
         stopped.value = 1
         raise
 
@@ -387,10 +405,10 @@ def keep_old_terms(data: Professors, saved: Professors) -> None:
     merge(data, old)
 
 
-def collect_bluebook(workers: int = 4, professor_limit: int | None = None) -> None:
+def collect_bluebook(workers: int = 4) -> None:
     # the professors to search are the ones in the grade data, so that file comes first
     with open(RAW_DIR / "grade_distribution_data.json") as f:
-        professor_list: list[str] = list(json.load(f).keys())[:professor_limit]
+        professor_list: list[str] = list(json.load(f))
 
     # worker 1 gets professors 1, 5, 9..., worker 2 gets 2, 6, 10..., and so on
     data_chunks: list[list[str]] = [professor_list[i::workers] for i in range(workers)]
@@ -411,6 +429,9 @@ def collect_bluebook(workers: int = 4, professor_limit: int | None = None) -> No
             merge(data, chunk_data)
             failed += chunk_failed
             short += chunk_short
+
+    if not data:
+        raise ValueError("Bluebook found nobody, so nothing was saved")
 
     # nothing is saved until here: a run that is stopped early keeps nothing
     saved_file: Path = RAW_DIR / BLUEBOOK_FILE

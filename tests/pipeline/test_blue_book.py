@@ -3,6 +3,8 @@ the two pages in fixtures/ are real ones from bluebook.utsa.edu, saved on 2026-1
 small pages are made here.
 """
 
+import json
+from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Value
 from pathlib import Path
 
@@ -13,8 +15,8 @@ from bs4 import BeautifulSoup
 from collectors import blue_book
 from collectors.blue_book import (
     CURRENT_PAGE, FACULTY_BOX, LAST_PAGE, NEXT_BTN, SEARCH_TYPE, TOTAL_ROWS, WHICH_COURSES,
-    Course, Professors, Section,
-    click, click_past_courses, is_chosen, keep_old_terms, read_number, read_rows, scrape_data_chunk,
+    Course, Professors, Section, Stopped,
+    click, click_past_courses, collect_bluebook, is_chosen, keep_old_terms, open_bluebook, read_number, read_rows, scrape_data_chunk,
     scrape_professor, search_faculty,
 )
 
@@ -71,6 +73,11 @@ def has_stopped():
 
 def home_page():
     return BeautifulSoup(made_page(), "html.parser")
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(blue_book, "SECONDS_BETWEEN", 0)
 
 
 @pytest.fixture
@@ -203,6 +210,72 @@ def test_a_professor_that_fails_twice_is_listed_and_the_rest_go_on(visits):
     visits(FakeSession(500), FakeSession(500, made_page(["001"], total=1)))
     data, failed, short = scrape_data_chunk(1, ["Heaps, John", NAME], 2)
     assert (list(data), failed, short) == ([NAME], ["Heaps, John"], [])
+
+
+def test_a_worker_stops_in_the_middle_of_a_professor(visits):
+    class LastPage(FakeSession):
+        def post(self, *sent, **options):
+            assert blue_book.stopped is not None
+            blue_book.stopped.value = 1  # another worker is refused while this one waits
+            return super().post(*sent, **options)
+
+    session = LastPage(made_page(["001"], page=1, pages=2, total=2), made_page(["002"], page=2, pages=2, total=2))
+    visits(session)
+    scrape_data_chunk(1, [NAME, "Heaps, John"], 2)
+    assert len(session.sent) == 1
+
+
+def test_a_worker_that_starts_after_a_stop_does_not_open_bluebook(monkeypatch):
+    monkeypatch.setattr(blue_book, "stopped", Value("i", 1))
+    monkeypatch.setattr(requests, "Session", lambda: pytest.fail("It opened Bluebook"))
+    with pytest.raises(Stopped):
+        open_bluebook()
+
+
+# a page whose column of names has another width
+CHANGED = made_page(["001"], total=1).replace("width: 130px;", "width: 140px;")
+
+
+def test_a_page_that_changed_stops_the_run(visits):
+    visits(FakeSession(CHANGED), FakeSession(CHANGED))
+    with pytest.raises(ValueError, match="width: 130px"):
+        scrape_data_chunk(1, [NAME, "Heaps, John"], 2)
+    assert has_stopped()
+
+
+def test_a_page_that_is_wrong_only_once_does_not(visits):
+    visits(FakeSession(CHANGED), FakeSession(made_page(["001"], total=1)))
+    data, failed, short = scrape_data_chunk(1, [NAME], 1)
+    assert (list(data), failed, short) == ([NAME], [], [])
+
+
+def test_rows_that_can_not_be_found_are_an_error():
+    session = FakeSession(made_page(total=40))
+    with pytest.raises(ValueError, match="40 rows"):
+        scrape_professor(session, home_page(), {}, NAME)
+    assert len(session.sent) == 1  # it doesn't try 10 times
+
+
+def test_a_run_that_finds_nobody_saves_nothing(tmp_path, monkeypatch):
+    (tmp_path / "grade_distribution_data.json").write_text(json.dumps({NAME: {}}))
+    saved = tmp_path / "bluebook_data.json"
+    saved.write_text("{}")
+    monkeypatch.setattr(blue_book, "RAW_DIR", tmp_path)
+    monkeypatch.setattr("collectors.common_format.RAW_DIR", tmp_path)
+    monkeypatch.setattr(blue_book, "ProcessPoolExecutor", ThreadPoolExecutor)
+    for name in ("progress", "run_start", "stopped"):  # the run sets these, so put them back after
+        monkeypatch.setattr(blue_book, name, None)
+
+    monkeypatch.setattr(blue_book, "scrape_data_chunk", lambda *_: ({}, [], []))
+    with pytest.raises(ValueError, match="nothing was saved"):
+        collect_bluebook(workers=1)
+    assert saved.read_text() == "{}"
+
+    found: Professors = {NAME: {"courses": {}}}
+    monkeypatch.setattr(blue_book, "scrape_data_chunk", lambda *_: (found, [], []))
+    monkeypatch.setattr(blue_book, "merge", lambda total, chunk: total.update(chunk))
+    collect_bluebook(workers=1)
+    assert json.loads(saved.read_text()) == found
 
 
 def test_terms_bluebook_dropped_are_kept():
