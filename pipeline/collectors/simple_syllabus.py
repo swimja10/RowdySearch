@@ -51,6 +51,7 @@ def get_page(status: str, page: int, attempts: int = 5) -> dict[str, Any]:
                 f"{status} page {page + 1} failed ({type(error).__name__}), retrying in {wait}s"
             )
             time.sleep(wait)
+    raise ValueError("attempts has to be at least 1")
 
 
 def add_section(

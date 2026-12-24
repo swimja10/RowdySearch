@@ -21,6 +21,7 @@ from bs4 import BeautifulSoup, Tag
 
 from collectors.catalog_types import Catalog, College, CourseInfo, Department, Subject
 from collectors.common_format import save
+from collectors.must_find import must_find
 
 BASE_UTSA_URL = "https://catalog.utsa.edu"
 # the catalog has two parts, and each part has its own menu of colleges
@@ -32,7 +33,7 @@ LEVELS = ["undergraduate", "graduate"]
 KEYWORDS = ["College", "First Year Experience"]
 
 
-def get_page(link: str) -> BeautifulSoup:
+def open_page(link: str) -> BeautifulSoup:
     """Opens one catalog page. link looks like "/undergraduate/business/"."""
     response: requests.Response = requests.get(BASE_UTSA_URL + link, timeout=30)
     response.raise_for_status()
@@ -43,21 +44,21 @@ def get_page(link: str) -> BeautifulSoup:
 def page_name(page: BeautifulSoup) -> str:
     """The page's heading, like "Department of Chemistry"."""
     # some headings have an invisible zero-width space in them, so it is taken out
-    heading: str = page.find("h1").getText().replace("\u200b", "")
+    heading: str = must_find(page, "h1").getText().replace("\u200b", "")
     return " ".join(heading.split())
 
 
 def get_college_links(level: str) -> list[str]:
     """The link of every college in the menu of the undergraduate or graduate catalog."""
-    page: BeautifulSoup = get_page(f"/{level}/")
-    menu: Tag = page.find(id=f"/{level}/")
+    page: BeautifulSoup = open_page(f"/{level}/")
+    menu: Tag = must_find(page, id=f"/{level}/")
     links: list[str] = []
 
     for item in menu.find_all("li", recursive=False):
-        link: Tag = item.find("a")
+        link: Tag = must_find(item, "a")
         for word in KEYWORDS:
             if word in link.getText():
-                links.append(link.get("href"))
+                links.append(str(link["href"]))
                 break
 
     return links
@@ -71,7 +72,7 @@ def get_department_links(college_page: BeautifulSoup) -> list[str]:
 
     links: list[str] = []
     for link in menu.find_all("a"):
-        links.append(link.get("href"))
+        links.append(str(link["href"]))
     return links
 
 
@@ -106,10 +107,12 @@ def add_subjects(subjects: dict[str, Subject], page: BeautifulSoup) -> None:
 def get_course_info(course: Tag) -> dict[str, CourseInfo]:
     """Reads one course block. Returns {"CS 1083": its CourseInfo}."""
     title_text: str = (
-        course.find(class_="courseblocktitle").getText().replace("\xa0", " ")
+        must_find(course, class_="courseblocktitle").getText().replace("\xa0", " ")
     )
     # split() then join turns line breaks, double spaces and non-breaking spaces into single spaces
-    description: str = " ".join(course.find(class_="courseblockdesc").getText().split())
+    description: str = " ".join(
+        must_find(course, class_="courseblockdesc").getText().split()
+    )
 
     # title_text looks like "CS 1083. Programming I. (3-0) 3 Credit Hours. (TCCN = COSC 1336)"
     # The first period ends the code. The last two are counted from the right, because
@@ -150,14 +153,14 @@ def get_course_info(course: Tag) -> dict[str, CourseInfo]:
     return {code: course_info}
 
 
-def get_catalog() -> None:
+def collect_catalog() -> None:
     catalog: Catalog = {}
     start: float = time.perf_counter()
 
     # graduate comes second and adds to the colleges and departments undergraduate made
     for level in LEVELS:
         for college_link in get_college_links(level):
-            college_page: BeautifulSoup = get_page(college_link)
+            college_page: BeautifulSoup = open_page(college_link)
             college_name: str = page_name(college_page)
             print(f"{level}: {college_name}")
 
@@ -172,7 +175,7 @@ def get_catalog() -> None:
             add_subjects(college["subjects"], college_page)
 
             for department_link in get_department_links(college_page):
-                department_page: BeautifulSoup = get_page(department_link)
+                department_page: BeautifulSoup = open_page(department_link)
                 department_name: str = page_name(department_page)
 
                 # a page with no courses is not a department, like Teacher Certification Programs
@@ -194,4 +197,4 @@ def get_catalog() -> None:
 
 
 if __name__ == "__main__":
-    get_catalog()
+    collect_catalog()

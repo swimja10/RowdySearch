@@ -121,6 +121,8 @@ def read_spreadsheet(df: pd.DataFrame, term: str, professors: Professors) -> Non
             # a section with no professor has nobody to file it under, so it is left out
             if not isinstance(professor_name, str):
                 continue
+            if course_id is None or section is None or title is None:
+                raise ValueError(f"{term}: a section has no course code, number or title")
             section_info: Section = {
                 "term": term,
                 "section": section,

@@ -18,9 +18,10 @@ import time
 
 from bs4 import BeautifulSoup, Tag
 
-from collectors.catalog import LEVELS, get_page
+from collectors.catalog import LEVELS, open_page
 from collectors.catalog_types import Catalog, College, Department, Faculty
 from collectors.common_format import RAW_DIR, save
+from collectors.must_find import must_find
 
 CATALOG_FILE = "catalog_data.json"
 # the catalog says "Department of Chemistry" and the faculty pages say "Chemistry"
@@ -104,7 +105,7 @@ def find_or_make_faculty(catalog: Catalog, college_name: str, heading: str) -> F
     return college["departments"][heading]["faculty"]
 
 
-def get_professors() -> None:
+def collect_professors() -> None:
     catalog: Catalog = load_catalog()
     reset_faculty(catalog)
     start: float = time.perf_counter()
@@ -112,12 +113,12 @@ def get_professors() -> None:
     listings: int = 0
 
     for level in LEVELS:
-        page: BeautifulSoup = get_page(f"/{level}/faculty/")
-        container: Tag = page.find(id="facultycontainer")
+        page: BeautifulSoup = open_page(f"/{level}/faculty/")
+        container: Tag = must_find(page, id="facultycontainer")
 
         # one block for each college: its name, then a table of its people
         for college_block in container.find_all("div", recursive=False):
-            college_name: str = clean(college_block.find("h2").getText())
+            college_name: str = clean(must_find(college_block, "h2").getText())
             if college_name not in catalog:
                 print(f"skipped, not a college in the catalog: {college_name}")
                 continue
@@ -158,4 +159,4 @@ def get_professors() -> None:
 
 
 if __name__ == "__main__":
-    get_professors()
+    collect_professors()

@@ -73,6 +73,8 @@ def init_worker(counter: Synchronized, start: float) -> None:
 
 
 def report_progress(total: int, every: int = 100) -> None:
+    if progress is None or run_start is None:
+        raise RuntimeError("init_worker has to run before report_progress")
     with progress.get_lock():
         progress.value += 1
         done: int = progress.value

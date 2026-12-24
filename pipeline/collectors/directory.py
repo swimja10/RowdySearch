@@ -19,6 +19,7 @@ import requests
 from bs4 import BeautifulSoup, Tag
 
 from collectors.common_format import save
+from collectors.must_find import must_find
 
 DIRECTORIES_PAGE = "https://www.utsa.edu/about/directories/"
 
@@ -62,12 +63,12 @@ def get_directory_links(directories_page: BeautifulSoup) -> list[tuple[str, str]
     # each college is one <article class="listing">: its name is in the <h3>,
     # and its links are under it
     for listing in directories_page.find_all("article", class_="listing"):
-        college_name: str = clean(listing.find("h3").getText())
+        college_name: str = clean(must_find(listing, "h3").getText())
         for link in listing.find_all("a"):
             # "Faculty Directory" and "Faculty and Staff Directory" are read.
             # "Staff Directory", "Student Directory" and the others are not.
             if "faculty" in link.getText().lower():
-                links.append((college_name, link.get("href")))
+                links.append((college_name, str(link["href"])))
 
     return links
 
@@ -80,7 +81,10 @@ def has_people(page: BeautifulSoup) -> bool:
 def get_heading(card: Tag) -> str:
     """The heading a card sits under, like "Accounting Emeritus Faculty"."""
     # find_previous gives the nearest <h2> above the card on the page
-    return clean(card.find_previous("h2").getText())
+    heading: Tag | None = card.find_previous("h2")
+    if heading is None:
+        raise ValueError("A card has no heading above it")
+    return clean(heading.getText())
 
 
 def get_department(card: Tag) -> str:
@@ -110,12 +114,12 @@ def get_email(card: Tag) -> str | None:
 
 def read_card(card: Tag, group: str) -> Person:
     """Reads one person's card."""
-    name_line: Tag = card.find(class_="profile-card-name")
+    name_line: Tag = must_find(card, class_="profile-card-name")
     # the name is a link only when the person has a profile page
     profile_link: Tag | None = name_line.find("a")
     profile: str | None = None
-    if profile_link is not None:
-        profile = profile_link.get("href")
+    if profile_link is not None and profile_link.has_attr("href"):
+        profile = str(profile_link["href"])
 
     titles: list[str] = []
     for title in card.find_all(class_="profile-card-title"):

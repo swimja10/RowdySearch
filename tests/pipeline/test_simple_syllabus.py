@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from collectors.simple_syllabus import get_course_info, save
+from collectors.simple_syllabus import read_page, save
 
 FIXTURE = Path(__file__).parent / "fixtures" / "simple_syllabus_page0.json"
 HAYES = "e0f17f4d-bd9a-4307-9e20-2216797e902a"
@@ -35,7 +35,7 @@ def make_item(code, title, editors):
 
 def test_page_produces_expected_totals(api_page):
     data = {}
-    get_course_info(api_page, data)
+    read_page(api_page, data)
 
     assert len(data) == 21
     assert count_sections(data) == 50
@@ -43,7 +43,7 @@ def test_page_produces_expected_totals(api_page):
 
 def test_professor_sections_are_grouped_under_one_id(api_page):
     data = {}
-    get_course_info(api_page, data)
+    read_page(api_page, data)
 
     assert data[HAYES]["name"] == "Endia Hayes"
     assert set(data[HAYES]["courses"]) == {"AAS 2013", "AAS 4103"}
@@ -51,7 +51,7 @@ def test_professor_sections_are_grouped_under_one_id(api_page):
 
 def test_section_is_stored_with_term_section_and_code(api_page):
     data = {}
-    get_course_info(api_page, data)
+    read_page(api_page, data)
     course = data[HAYES]["courses"]["AAS 2013"]
     assert course["title"] == "Introduction to African American Studies"
 
@@ -66,8 +66,8 @@ def test_section_is_stored_with_term_section_and_code(api_page):
 
 def test_running_same_page_twice_adds_no_duplicates(api_page):
     data = {}
-    get_course_info(api_page, data)
-    get_course_info(api_page, data)
+    read_page(api_page, data)
+    read_page(api_page, data)
     assert count_sections(data) == 50
 
 
@@ -76,7 +76,7 @@ def test_co_taught_section_appears_under_each_professor():
     item = make_item(
         "abc123xyz", "CS 1083 001", [("prof-a", "Ann A"), ("prof-b", "Bob B")]
     )
-    get_course_info({"items": [item]}, data)
+    read_page({"items": [item]}, data)
     for pid in ("prof-a", "prof-b"):
         codes = [
             s["syllabusCode"] for s in data[pid]["courses"]["CS 1083"]["sections"]
