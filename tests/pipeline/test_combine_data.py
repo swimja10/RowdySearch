@@ -156,6 +156,25 @@ def test_an_ungraded_section_goes_to_whoever_teaches_that_course():
     assert "BIO 1404" in combiner.professors["Jennifer Smith (Integrative Biology)"]["courses"]
 
 
+def test_a_professor_with_two_names_is_one_professor(monkeypatch):
+    monkeypatch.setattr("combine_data.SAME_PROFESSOR", {"Krishnamurthy Raman": ["K. K. Raman", "K.K. Raman"]})
+    combiner = Combiner()
+    combiner.add_grades({"Raman, Krishnamurthy": {"courses": {
+        "ACC 5943": {"title": "Financial Statement Analysis", "sections": [section("Fall 2025", "001", "Accounting")]},
+    }}})
+    combiner.add_syllabi({"an-id": {"name": "K. K. Raman", "courses": {
+        "ACC 5943": {"title": "Financial Statement Analysis", "sections": [{"term": "Fall 2026", "section": "001", "syllabusCode": "abc123xyz"}]},
+    }}}, {"Fall 2025"})
+    combiner.add_rmp({"VGVhY2hlci0zMDQ2NDYx": {
+        "name": "K.K. Raman", "department": "Accounting", "avgRating": 3, "avgDifficulty": 3,
+        "wouldTakeAgainPercent": 50, "recentReviews": [],
+    }})
+    assert list(combiner.professors) == ["Krishnamurthy Raman"]
+    raman = combiner.professors["Krishnamurthy Raman"]
+    assert list(raman["courses"]["ACC 5943"]["semesters"]) == ["Fall 2025", "Fall 2026"]
+    assert [profile["rmpId"] for profile in raman["rmp"]] == [3046461]
+
+
 def test_a_split_has_to_place_every_department():
     grades = grades_for_two_smiths()
     grades["Smith, Jennifer"]["courses"]["AIS 1203"] = {"title": "AIS", "sections": [section("Fall 2024", "009", "University College")]}

@@ -15,6 +15,9 @@ Every section is filed under its course's code today. The catalog's "Formerly" n
 old_codes.py say which codes changed. The codes nobody has settled yet are printed at the end.
 
 It also writes data/same_name_report.md, the names that may be two professors (see same_names.py).
+
+Last, it matches each professor to their entry in the college directories and on the faculty pages
+(see match_people.py). The ones it isn't sure about are in data/unsure_matches.md.
 """
 
 import base64
@@ -29,6 +32,14 @@ from typing import Any, NamedTuple, NotRequired, TypedDict
 from course_titles import CUT_OFF_AT, TitleSources, abbreviates, full_titles, words
 from collectors.common_format import RAW_DIR, term_key
 from departments import SHARED_UNITS, is_department, written_out
+from match_people import (
+    Matcher,
+    Matches,
+    directory_people,
+    faculty_people,
+    write_unsure_report,
+)
+from matched_names import SAME_PROFESSOR
 from old_codes import KEPT, MOVED, RENAMED_SUBJECTS
 from professor_names import MatchKey, display_name, match_key
 from same_names import Collected, SameName, write_report
@@ -39,6 +50,10 @@ COMBINED_FILE = DATA_DIR / "combined_data.json"
 # Names confirmed to be two different professors, written down by hand. See same_names.py.
 SPLITS_FILE = DATA_DIR / "professor_splits.json"
 REPORT_FILE = DATA_DIR / "same_name_report.md"
+UNSURE_FILE = DATA_DIR / "unsure_matches.md"
+# What collectors/syllabus_emails.py reads, and what it saves.
+TO_READ_FILE = DATA_DIR / "syllabi_to_read.json"
+SYLLABUS_EMAILS_FILE = RAW_DIR / "syllabus_emails.json"
 
 # A course the catalog doesn't list is kept if it was taught in one of this many newest terms.
 RECENT_TERMS = 3
@@ -458,7 +473,8 @@ class Combiner:
         display = display or display_name(name)
         if display not in self.professors:
             self.professors[display] = {"courses": {}, "rmp": []}
-            self.names.setdefault(match_key(name), []).append(display)
+            for each in [name, *SAME_PROFESSOR.get(display, [])]:
+                self.names.setdefault(match_key(each), []).append(display)
         return display
 
     def find_professor(self, name: str, course: str | None = None) -> str:
@@ -887,6 +903,22 @@ def print_summary(
         print(f"  {line}")
 
 
+def print_matches(matches: Matches, unsure: int) -> None:
+    for source, counts in matches.counts.items():
+        print(
+            f"{source}: {counts['matched']} people matched a professor | "
+            f"{counts['unsure']} share a name | {counts['nobody']} matched nobody"
+        )
+    either = set(matches.directory) | set(matches.faculty)
+    report = UNSURE_FILE.relative_to(DATA_DIR.parent)
+    print(f"{len(either)} professors matched | {unsure} to settle: see {report}")
+    if matches.to_read:
+        print(
+            f"{len(matches.to_read)} syllabi to read: run collectors.syllabus_emails, "
+            "then this again"
+        )
+
+
 def combine_data() -> None:
     start = time.perf_counter()
 
@@ -941,6 +973,19 @@ def combine_data() -> None:
     print(
         f"catalog titles: {catalog_titles} sections | with old titles: {with_old_titles} courses"
     )
+
+    # Nothing here goes into combined_data.json: these matches have emails in them.
+    syllabus_emails = (
+        read_json(SYLLABUS_EMAILS_FILE) if SYLLABUS_EMAILS_FILE.exists() else {}
+    )
+    matcher = Matcher(listed, combiner.names, all_courses, syllabus_emails)
+    matches = matcher.match(
+        directory_people(load_collected("directory_data.json")), faculty_people(catalog)
+    )
+    with open(TO_READ_FILE, "w", encoding="utf-8") as file:
+        json.dump(matches.to_read, file)
+    unsure = write_unsure_report(UNSURE_FILE, matches.unsure, matcher)
+    print_matches(matches, unsure)
     print(f"Took {time.perf_counter() - start:.1f}s")
 
 

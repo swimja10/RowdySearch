@@ -1,0 +1,90 @@
+"""Who is who when a professor's name isn't enough, settled by hand. match_people.py reads these lists,
+and combine_data.py reads the first one.
+
+Every run of combine_data.py writes the names it isn't sure about to data/unsure_matches.md.
+Add each one to a list here, and run it again.
+"""
+
+# Professor -> the names other sources have for them, when those would make them two professors.
+SAME_PROFESSOR = {
+    # The grades say Krishnamurthy, and Simple Syllabus and Rate My Professors say K. K.
+    "Krishnamurthy Raman": ["K. K. Raman", "K.K. Raman"],
+}
+
+# Professor -> their other names in the directory or on the faculty pages, without degrees.
+OTHER_NAMES: dict[str, list[str]] = {
+    # Their syllabus has the other name.
+    "Brenda Alvarado": ["Brenda Dominguez"],
+    "Jeffery Boone": ["Jeff Boone"],
+    "Maria Camargo": ["Elena Camargo"],
+    "Md Bin-Shafique": ["Sazzad Bin-Shafique"],
+    "Tobechukwu Aguocha": ["Tobe Aguocha"],
+    "Youngjoon Joo": ["Youngjoong Joo"],
+    # Bluebook has them with the other name as their middle name.
+    "Da-Hsiang Lien": ["Donald Lien"],
+    "Daniel Galliher": ["Aaron Galliher"],
+    "Donna Sanders": ["Elaine Sanders"],
+    "John Millican": ["Si Millican"],
+    "Jonathan Smith": ["Andrew Smith"],
+    "Juan Sanchez": ["J. Manuel Sanchez"],
+    "Kathryn Fleuriet": ["K. Jill Fleuriet"],
+    "M Guentzel": ["M. Neal Guentzel", "Neal Guentzel"],
+    "Maria Jimenez": ["Carolina Jimenez"],
+    "Maria Veronica Elias": ["Veronica Elias"],
+    "Pablo Morales": ["David Morales"],
+    "Patrice Sparks": ["Johnelle Sparks", "P. Johnelle Sparks"],
+    # The faculty page has both names: "Zhang, Jianqiu (Michelle)".
+    "Jianqiu Zhang": ["Michelle Zhang"],
+    # The faculty page has a nickname, in the same department.
+    "David Hansen": ["Dave Hansen"],
+    "Katherine Rodgers": ["Kate Rodgers"],
+    "Ronald Ellis II": ["Ron Ellis"],
+    "Steven Cordero": ["Steve Cordero"],
+    # The faculty page spells it differently, in the same department.
+    "Aleksandra Gruslova": ["Alexandra Gruslova"],
+    "Gianluca Zanella": ["Gainluca Zanella"],
+    "Thayne Currie": ["Thanye Currie"],
+    "Yuexia Zhang": ["Xuexia Zhang"],
+    # Nearly the same name, in the same department.
+    "Andrea Almaguer": ["Andrea Almaguer-Botero"],
+    "Douglas Frantz": ["Doug Frantz"],
+    "Emily Shapiro": ["Em Shapiro"],
+    "Felicia Castro": ["Felicia Castro-Villarreal"],
+    "Ginny Garcia": ["Ginny Garcia-Alexander"],
+    "Jeralynn Cossman": ["Lynne Cossman"],
+    "Jesse Michael Denton": ["J. Michael Denton", "Michael Denton"],
+    "Krystel Castillo Villar": ["Krystel K. Castillo"],
+    "Paola Aguirre Serrano": ["Paola Aguirre Serrano MAUD"],
+    "Peter Roming": ["Pete Roming"],
+    "Sandra Cardona-Bedoya": ["Sandra Cardona"],
+    "William Anding": ["Will Anding"],
+}
+
+# Looked at, and the similar name in the directory is somebody else.
+SOMEBODY_ELSE = {
+    "Amit Kumar",
+    "Amy Martinez",
+    "Anil Siva Kumar Mekala",
+    "Bruno Villarreal",
+    "Carlos Montoya Rodriguez",
+    "Charles Wilson",
+    "Jonathan Martinez",
+    "Karthik Kumar Vasudeva",
+    "Monique Johnson",
+    "Thomas Mitchell",
+}
+
+# One person the directory lists twice.
+ONE_PERSON = {
+    "Charles Wright",  # the Management and Communication syllabi have the same email
+    "Elizabeth Sooby",
+    "Endia Hayes",
+    "Jonathon Halbesleben",  # one entry is the dean's office
+    "Sylvia Fernandez",
+}
+
+# Two people with one name. Nobody is matched to them until professor_splits.json has the name.
+TWO_PEOPLE = {
+    "Amir Karimi",
+    "Jennifer Smith",
+}

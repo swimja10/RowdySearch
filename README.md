@@ -175,7 +175,8 @@ The chaos test, in the spirit of Netflix's Chaos Monkey: it runs the built sideb
 2. Run `python3 pipeline/run_collectors.py` to collect the UTSA catalog, the college directories, grades, Rate My Professors, Simple Syllabus, and Bluebook into `data/raw_data/`.
 3. Run `python3 pipeline/combine_data.py` to rebuild `data/professors.json`. It also writes `data/same_name_report.md`, a list of names that may be two different professors.
 4. Look over that report. If a name really is two people, add it to `data/professor_splits.json` (the report shows what to paste) and run `pipeline/combine_data.py` again.
-5. Reload the extension. (No build needed: the sidebar reads the data file directly.)
+5. If the run says there are syllabi to read, run `python3 -m collectors.syllabus_emails` from the `pipeline` folder, then `combine_data.py` again. The professors it still can't match to the college directories are in `data/unsure_matches.md`: settle each one in `pipeline/matched_names.py`.
+6. Reload the extension. (No build needed: the sidebar reads the data file directly.)
 
 `combine_data.py` gives every professor a department from the grade spreadsheets, and gives a course its full title when the spreadsheets cut it off ("Quantitative Analysis for Acc" becomes "Quantitative Analysis for Accountants"). `tests/pipeline/` checks both: `.venv/bin/python -m pytest tests/pipeline`.
 
