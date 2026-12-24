@@ -48,7 +48,7 @@ def directory(*people):
     """The directory from (name, email, department)s."""
     listed = {}
     for name, email, department in people:
-        listed.setdefault(department, {})[email or name] = {"name": name}
+        listed.setdefault(department, {})[email or name] = {"name": name, "titles": []}
     return directory_people({"A college": listed})
 
 
@@ -56,7 +56,7 @@ def faculty(*people):
     """The faculty pages from (name, department)s."""
     departments = {}
     for name, department in people:
-        departments.setdefault(department, {"faculty": {}})["faculty"][name] = {}
+        departments.setdefault(department, {"faculty": {}})["faculty"][name] = {"title": "Lecturer"}
     return faculty_people({"A college": {"faculty": {}, "departments": departments}})
 
 
@@ -125,6 +125,19 @@ def test_somebody_in_two_departments_is_one_person():
 
 
 # ---------------------------------------------------------------- matching
+
+
+def test_a_person_has_their_colleges_and_titles():
+    # Wenbo Wu is listed under an office and a department, with the same titles.
+    titles = ["Graham Weston Endowed Professor", "Associate Professor"]
+    entry = {"wenbo.wu@utsa.edu": {"name": "Wenbo Wu, Ph.D.", "titles": titles}}
+    places = {"Faculty Success and Research": entry, "Operations and Analytics": entry}
+    (person,) = directory_people({"Carlos Alvarez College of Business": places})
+    assert person.departments == ["Faculty Success and Research", "Operations and Analytics"]
+    assert person.colleges == ["Carlos Alvarez College of Business"] * 2
+    assert person.titles == titles * 2
+    (person,) = faculty(("Wu, Wenbo", "Department of Operations and Analytics"))
+    assert person.titles == ["Lecturer"]
 
 
 def test_a_nickname_is_found_by_the_email():

@@ -16,8 +16,9 @@ old_codes.py say which codes changed. The codes nobody has settled yet are print
 
 It also writes data/same_name_report.md, the names that may be two professors (see same_names.py).
 
-Last, it matches each professor to their entry in the college directories and on the faculty pages
-(see match_people.py). The ones it isn't sure about are in data/unsure_matches.md.
+It matches each professor to their entry in the college directories and on the faculty pages (see
+match_people.py). That gives combined_data.json their college, department and titles. The ones it
+isn't sure about are in data/unsure_matches.md.
 """
 
 import base64
@@ -31,7 +32,14 @@ from typing import Any, NamedTuple, NotRequired, TypedDict
 
 from course_titles import CUT_OFF_AT, TitleSources, abbreviates, full_titles, words
 from collectors.common_format import RAW_DIR, term_key
-from departments import SHARED_UNITS, is_department, written_out
+from departments import (
+    CATALOG_NAMES,
+    NOT_IN_CATALOG,
+    SHARED_UNITS,
+    is_department,
+    plain_name,
+    written_out,
+)
 from match_people import (
     Matcher,
     Matches,
@@ -57,6 +65,13 @@ SYLLABUS_EMAILS_FILE = RAW_DIR / "syllabus_emails.json"
 
 # A course the catalog doesn't list is kept if it was taught in one of this many newest terms.
 RECENT_TERMS = 3
+
+# A rank at the start of a title or after a comma or "and": "Associate Professor of Practice" or
+# "Program Director, Associate Professor of Instruction", and not "Graham Weston Endowed Professor".
+RANK = re.compile(
+    r"(^|, | and )((Adjoint|Adjunct|Assistant|Associate|Asst|Clinical|Distinguished|Emeritus"
+    r"|Research|Senior|Visiting) )*(Professor|Lecturer|Instructor)\b"
+)
 
 # A name that is two people: {display name: {each person's name: [their departments]}}.
 Splits = dict[str, dict[str, list[str]]]
@@ -102,10 +117,10 @@ class Professor(TypedDict):
 
 
 class Home(TypedDict):
-    """One place the catalog lists a course."""
+    """One place the catalog lists a course, or where a professor works."""
 
     college: str
-    department: str | None  # None when the college lists the course itself
+    department: str | None  # None when it's only the college
 
 
 class CatalogCourse(TypedDict):
@@ -865,6 +880,89 @@ def with_catalog_titles(
     return output, changed
 
 
+def catalog_places(catalog: Collected) -> dict[str, Home]:
+    """Every college and department in the catalog, by its plain_name."""
+    places: dict[str, Home] = {}
+    for college_name, college in catalog.items():
+        places[plain_name(college_name)] = {"college": college_name, "department": None}
+        for department in college["departments"]:
+            places[plain_name(department)] = {"college": college_name, "department": department}
+    return places
+
+
+def homes_named(name: str, places: dict[str, Home]) -> list[Home]:
+    """What the catalog has for a source's name. Empty when it has nothing."""
+    name = CATALOG_NAMES.get(name, name)
+    # The directory lists two departments as one: "Bicultural-Bilingual Studies/Race, Ethnicity,
+    # Gender and Sexuality Studies".
+    names = [name] if plain_name(name) in places else name.split("/")
+    return [places[plain_name(each)] for each in names if plain_name(each) in places]
+
+
+def professor_home(directory: list[Home], faculty: list[Home], graded: list[Home]) -> Home | None:
+    """The department and college a professor is in now, from what each source says.
+
+    The directory is the most current, then the faculty pages, then the grades. The first one
+    with a department wins. When it has two, it's the one the grades say too.
+    """
+    sources = [directory, faculty, graded]
+    for homes in sources:
+        in_department = [home for home in homes if home["department"]]
+        if in_department:
+            return next((home for home in in_department if home in graded), in_department[0])
+    # No department anywhere, so the college is all there is: "Honors College".
+    return next((home for homes in sources for home in homes), None)
+
+
+def professor_titles(directory: list[str], faculty: list[str]) -> list[str]:
+    """A professor's titles, their rank first: ["Professor", "Department Chair"].
+
+    They're the directory's. The faculty page's is used when the directory has no rank for them.
+    """
+    titles = directory
+    if not any(RANK.search(title) for title in directory):
+        # "Professor and Dean" already says "Dean".
+        others = [title for title in directory if not any(title in each for each in faculty)]
+        titles = faculty + others
+    # match only finds a rank at the start of a title.
+    return sorted(dict.fromkeys(titles), key=lambda title: not RANK.match(title))
+
+
+def with_homes_and_titles(
+    professors: dict[str, dict[str, Any]], matches: Matches, places: dict[str, Home]
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """The professors with their college, department and titles, and the names of departments
+    that departments.py has to settle."""
+    output = {}
+    unknown: set[str] = set()
+
+    def homes(names: list[str]) -> list[Home]:
+        for name in names:
+            if name not in NOT_IN_CATALOG and not homes_named(name, places):
+                unknown.add(name)
+        return [home for name in names for home in homes_named(name, places)]
+
+    for name, professor in professors.items():
+        directory = matches.directory.get(name, [])
+        faculty = matches.faculty.get(name, [])
+        home = professor_home(
+            homes([place for each in directory for place in each.departments + each.colleges]),
+            homes([place for each in faculty for place in each.departments]),
+            homes([professor["department"]] if professor["department"] else []),
+        )
+        output[name] = {
+            "college": home["college"] if home else None,
+            "department": home["department"] if home else None,
+            "titles": professor_titles(
+                [title for each in directory for title in each.titles],
+                [title for each in faculty for title in each.titles],
+            ),
+            "courses": professor["courses"],
+            "rmp": professor["rmp"],
+        }
+    return output, sorted(unknown)
+
+
 def print_summary(
     professors: dict[str, dict[str, Any]],
     combiner: Combiner,
@@ -919,6 +1017,21 @@ def print_matches(matches: Matches, unsure: int) -> None:
         )
 
 
+def print_homes(professors: dict[str, dict[str, Any]], unknown: list[str]) -> None:
+    people = professors.values()
+    with_department = sum(person["department"] is not None for person in people)
+    with_college = sum(person["college"] is not None for person in people)
+    with_titles = sum(bool(person["titles"]) for person in people)
+    print(
+        f"professors with a department: {with_department} | "
+        f"only a college: {with_college - with_department} | "
+        f"neither: {len(professors) - with_college} | with a title: {with_titles}"
+    )
+    print(f"{len(unknown)} department names to settle in pipeline/departments.py")
+    for name in unknown:
+        print(f"  {name}")
+
+
 def combine_data() -> None:
     start = time.perf_counter()
 
@@ -946,6 +1059,16 @@ def combine_data() -> None:
     listed = without_courses(professors, removed)
     check_courses_listed(listed, all_courses)
     listed, catalog_titles = with_catalog_titles(listed, all_courses)
+
+    syllabus_emails = (
+        read_json(SYLLABUS_EMAILS_FILE) if SYLLABUS_EMAILS_FILE.exists() else {}
+    )
+    matcher = Matcher(listed, combiner.names, all_courses, syllabus_emails)
+    matches = matcher.match(
+        directory_people(load_collected("directory_data.json")), faculty_people(catalog)
+    )
+    # Only the college, department and titles come from the matches. Emails stay out of the file.
+    listed, unknown = with_homes_and_titles(listed, matches, catalog_places(catalog))
     combined = {"colleges": colleges, "courses": all_courses, "professors": listed}
     with open(COMBINED_FILE, "w", encoding="utf-8") as file:
         json.dump(combined, file, separators=(",", ":"), ensure_ascii=False)
@@ -974,18 +1097,11 @@ def combine_data() -> None:
         f"catalog titles: {catalog_titles} sections | with old titles: {with_old_titles} courses"
     )
 
-    # Nothing here goes into combined_data.json: these matches have emails in them.
-    syllabus_emails = (
-        read_json(SYLLABUS_EMAILS_FILE) if SYLLABUS_EMAILS_FILE.exists() else {}
-    )
-    matcher = Matcher(listed, combiner.names, all_courses, syllabus_emails)
-    matches = matcher.match(
-        directory_people(load_collected("directory_data.json")), faculty_people(catalog)
-    )
     with open(TO_READ_FILE, "w", encoding="utf-8") as file:
         json.dump(matches.to_read, file)
     unsure = write_unsure_report(UNSURE_FILE, matches.unsure, matcher)
     print_matches(matches, unsure)
+    print_homes(listed, unknown)
     print(f"Took {time.perf_counter() - start:.1f}s")
 
 

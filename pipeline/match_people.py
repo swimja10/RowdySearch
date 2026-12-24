@@ -51,12 +51,14 @@ class Person:
     key: MatchKey | None
     email: str | None = None
     departments: list[str] = field(default_factory=list)
+    colleges: list[str] = field(default_factory=list)  # the directory's, one for each department
+    titles: list[str] = field(default_factory=list)  # "Professor", "Department Chair"
 
 
 def directory_people(directory: dict[str, Any]) -> list[Person]:
     """Everyone in the directory. Somebody in two departments is one person, by their email."""
     people: dict[str, Person] = {}
-    for departments in directory.values():
+    for college, departments in directory.items():
         for department, listed in departments.items():
             for email_or_name, entry in listed.items():
                 if email_or_name not in people:
@@ -64,6 +66,8 @@ def directory_people(directory: dict[str, Any]) -> list[Person]:
                     name = entry["name"]
                     people[email_or_name] = Person(name, directory_key(name), email)
                 people[email_or_name].departments.append(department)
+                people[email_or_name].colleges.append(college)
+                people[email_or_name].titles += entry["titles"]
     return list(people.values())
 
 
@@ -75,9 +79,10 @@ def faculty_people(catalog: dict[str, Any]) -> list[Person]:
         for department_name, department in college["departments"].items():
             places.append((department_name, department["faculty"]))
         for place, faculty in places:
-            for name in faculty:
+            for name, entry in faculty.items():
                 person = people.setdefault(name, Person(name, faculty_key(name)))
                 person.departments.append(place)
+                person.titles.append(entry["title"])
     return list(people.values())
 
 

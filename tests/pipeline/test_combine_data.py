@@ -12,11 +12,12 @@ from collections import Counter
 import pytest
 
 from combine_data import (
-    KEPT, MOVED, Combiner, check_courses_listed, former_codes, former_titles, get_colleges, get_courses,
-    get_moved_codes, main_department, split_cross_listed_title, taught_numbers, unlisted_courses,
-    with_catalog_titles, without_courses,
+    KEPT, MOVED, Combiner, catalog_places, check_courses_listed, former_codes, former_titles, get_colleges, get_courses,
+    get_moved_codes, homes_named, main_department, professor_home, professor_titles, split_cross_listed_title,
+    taught_numbers, unlisted_courses, with_catalog_titles, with_homes_and_titles, without_courses,
 )
 from course_titles import abbreviates, full_titles
+from match_people import Matches, Person
 from same_names import find_same_names
 
 # ---------------------------------------------------------------- titles
@@ -660,3 +661,146 @@ def test_a_professors_course_has_no_course_name():
     course = professors["A"]["courses"]["GES 3683"]
     assert course["courseName"] == "Sustainable Land Use Mgmt"
     assert course["semesters"]["Summer 2026"][0]["title"] == "Sustainable Land Use Mgmt"
+
+# ---------------------------------------------------------------- a professor's department, college and titles
+
+
+# Real names from the catalog.
+PLACES = catalog_places({
+    college: {"departments": {department: {} for department in departments}}
+    for college, departments in {
+        "Carlos Alvarez College of Business": ["Department of Accounting", "Department of Finance"],
+        "College of AI, Cyber and Computing": ["Department of Computer Engineering", "Department of Computer Science"],
+        "College of Education and Human Development": [
+            "Department of Bicultural-Bilingual Studies", "Department of Race, Ethnicity, Gender, and Sexuality Studies",
+        ],
+        "College of Liberal and Fine Arts": ["School of Art", "School of Communication, Language and Culture"],
+        "College of Sciences": ["Department of Biology, Health, and the Environment"],
+        "Klesse College of Engineering and Integrated Design": [
+            "Department of Electrical Engineering", "School of Architecture and Planning", "Electrical and Computer Engineering",
+        ],
+        "Honors College": [],
+    }.items()
+})
+
+
+def homes(*names):
+    return [home for name in names for home in homes_named(name, PLACES)]
+
+
+@pytest.mark.parametrize("name, places", [
+    # Written another way: the grades, then the directory.
+    ("Biology, Health, & Environment", ["Department of Biology, Health, and the Environment"]),
+    ("School of Architecture + Planning", ["School of Architecture and Planning"]),
+    # In CATALOG_NAMES: both became one school, and an old name.
+    ("Communication", ["School of Communication, Language and Culture"]),
+    ("Modern Languages", ["School of Communication, Language and Culture"]),
+    ("Integrative Biology", ["Department of Biology, Health, and the Environment"]),
+    # The directory's one page for two departments.
+    ("Bicultural-Bilingual Studies/Race, Ethnicity, Gender and Sexuality Studies",
+     ["Department of Bicultural-Bilingual Studies", "Department of Race, Ethnicity, Gender, and Sexuality Studies"]),
+    # A college is a place too, with no department.
+    ("Honors College", [None]),
+    ("Engineering/Integrated Design", [None]),
+    # An office is no place.
+    ("Dean's Office", []),
+    # The catalog still has this name, with no courses.
+    ("Electrical & Computer Engineering", ["Department of Electrical Engineering"]),
+    ("Electrical and Computer Engineering", ["Department of Electrical Engineering"]),
+])
+def test_every_sources_name_becomes_the_catalogs(name, places):
+    assert [home["department"] for home in homes(name)] == places
+
+
+@pytest.mark.parametrize("directory, faculty, graded, department", [
+    # Ram Krishnan's newest classes were run by Computer Science.
+    (["Computer Engineering"], ["Department of Computer Engineering"], ["Computer Science"], "Department of Computer Engineering"),
+    # The directory is more current than the faculty page.
+    (["Finance"], ["Department of Accounting"], [], "Department of Finance"),
+    (["Dean's Office"], ["Department of Accounting"], ["Finance"], "Department of Accounting"),
+    # Aimin Liu's faculty page only has the college.
+    ([], ["College of Sciences"], ["Biology, Health, & Environment"], "Department of Biology, Health, and the Environment"),
+    # In two departments: the one the grades say, or else the first.
+    (["Accounting", "Finance"], [], ["Finance"], "Department of Finance"),
+    (["Accounting", "Finance"], [], ["Computer Science"], "Department of Accounting"),
+])
+def test_the_most_current_department_wins(directory, faculty, graded, department):
+    home = professor_home(homes(*directory), homes(*faculty), homes(*graded))
+    assert home and home["department"] == department
+
+
+def test_a_professor_with_no_department_can_have_a_college():
+    assert professor_home([], [], homes("Honors College")) == {"college": "Honors College", "department": None}
+    # The directory's college, for somebody in an office.
+    assert professor_home(homes("Student Success Center", "Carlos Alvarez College of Business"), [], []) == {
+        "college": "Carlos Alvarez College of Business", "department": None,
+    }
+    assert professor_home([], [], []) is None
+
+
+@pytest.mark.parametrize("directory, faculty, titles", [
+    # Ram Krishnan: every title is kept.
+    (["Professor", "Department Chair", "Lutcher Brown Endowed Chair in Cybersecurity"], ["Professor and Department Chair"],
+     ["Professor", "Department Chair", "Lutcher Brown Endowed Chair in Cybersecurity"]),
+    # John Heaps: the directory is the current one.
+    (["Associate Professor of Instruction"], ["Assistant Professor of Instruction"], ["Associate Professor of Instruction"]),
+    # Wenbo Wu: listed twice, and the rank is last.
+    (["Graham Weston Endowed Professor", "Associate Professor"] * 2, [], ["Associate Professor", "Graham Weston Endowed Professor"]),
+    # Eric Brey: the directory has no rank, and the faculty page's title already says "Dean".
+    (["Dean", "David and Jennifer Spencer Distinguished Chair"], ["Professor and Dean"],
+     ["Professor and Dean", "David and Jennifer Spencer Distinguished Chair"]),
+    # Harry Millwater: an endowed title isn't a rank.
+    (["Samuel G. Dawson Endowed Professor"], ["Professor"], ["Professor", "Samuel G. Dawson Endowed Professor"]),
+    # Elizabeth Olvera and Debra Pena: the directory's rank is shortened, or isn't first.
+    (["Asst Professor of Practice"], ["Senior Lecturer"], ["Asst Professor of Practice"]),
+    (["Program Director, Associate Professor of Instruction"], ["Professor of Instruction and Program Director"],
+     ["Program Director, Associate Professor of Instruction"]),
+    # Daniel Sass: a title that starts with the rank goes before one that only has it.
+    (["Associate Dean for Graduate Studies, Associate Professor", "Professor"], [],
+     ["Professor", "Associate Dean for Graduate Studies, Associate Professor"]),
+    # Mehdi Shadaram and Aimin Liu are retired.
+    (["Emeritus Professor"], ["Professor"], ["Emeritus Professor"]),
+    ([], ["Professor Emeritus"], ["Professor Emeritus"]),
+    ([], [], []),
+])
+def test_a_professors_titles_start_with_their_rank(directory, faculty, titles):
+    assert professor_titles(directory, faculty) == titles
+
+
+def test_a_professor_gets_a_place_and_titles_but_no_email():
+    def matches(**directory):
+        return Matches(directory=directory, faculty={}, unsure=[], to_read=[], counts={})
+
+    professors = {
+        "Heaps": {"department": "Computer Science", "courses": {"CS 2123": {}}, "rmp": []},
+        "New": {"department": None, "courses": {}, "rmp": []},
+        "Odd": {"department": "Underwater Basketry", "courses": {}, "rmp": []},
+    }
+    heaps = Person("John Heaps, Ph.D.", None, "john.heaps@utsa.edu", ["Computer Science"], ["College of AI, Cyber and Computing"], ["Associate Professor of Instruction"])
+    output, unknown = with_homes_and_titles(professors, matches(Heaps=[heaps]), PLACES)
+    assert output["Heaps"] == {
+        "college": "College of AI, Cyber and Computing",
+        "department": "Department of Computer Science",
+        "titles": ["Associate Professor of Instruction"],
+        "courses": {"CS 2123": {}},
+        "rmp": [],
+    }
+    assert output["New"] == {"college": None, "department": None, "titles": [], "courses": {}, "rmp": []}
+    # A made-up name nobody has settled is reported.
+    assert unknown == ["Underwater Basketry"]
+
+    # Somebody in an office gets the directory's college, and the office isn't reported.
+    office = Person("Office", None, None, ["Student Success Center"], ["Carlos Alvarez College of Business"])
+    output, unknown = with_homes_and_titles(professors, matches(New=[office]), PLACES)
+    assert (output["New"]["college"], output["New"]["department"]) == ("Carlos Alvarez College of Business", None)
+    assert unknown == ["Underwater Basketry"]
+
+
+def test_somebody_only_on_a_faculty_page_gets_its_department_and_title():
+    # The grades still have Eric Ortega in Computer Engineering.
+    professors = {"Eric Ortega": {"department": "Computer Engineering", "courses": {}, "rmp": []}}
+    ortega = Person("Ortega, Eric", None, departments=["Department of Electrical Engineering"], titles=["Lecturer"])
+    matches = Matches(directory={}, faculty={"Eric Ortega": [ortega]}, unsure=[], to_read=[], counts={})
+    output, _ = with_homes_and_titles(professors, matches, PLACES)
+    assert output["Eric Ortega"]["department"] == "Department of Electrical Engineering"
+    assert output["Eric Ortega"]["titles"] == ["Lecturer"]
