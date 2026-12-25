@@ -21,7 +21,6 @@ from collectors.common_format import term_key
 from combine.matched_names import (
     ONE_PERSON,
     OTHER_NAMES,
-    SAME_PROFESSOR,
     SOMEBODY_ELSE,
     TWO_PEOPLE,
 )
@@ -182,8 +181,7 @@ class Matcher:
             for professor, other_names in OTHER_NAMES.items()
             for other_name in other_names
         }
-        settled = set(SAME_PROFESSOR) | set(OTHER_NAMES)
-        settled |= SOMEBODY_ELSE | ONE_PERSON | TWO_PEOPLE
+        settled = set(OTHER_NAMES) | SOMEBODY_ELSE | ONE_PERSON | TWO_PEOPLE
         if settled - set(professors):
             raise ValueError(
                 f"matched_names.py: no professor named {sorted(settled - set(professors))}."

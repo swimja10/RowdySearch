@@ -7,6 +7,7 @@ It uses small made-up data, and for the old codes real catalog descriptions copi
 in a moment and doesn't need the collected files.
 """
 
+import base64
 from collections import Counter
 
 import pytest
@@ -163,7 +164,7 @@ def test_an_ungraded_section_goes_to_whoever_teaches_that_course():
 
 
 def test_a_professor_with_two_names_is_one_professor(monkeypatch):
-    monkeypatch.setattr("combine.build_professors.SAME_PROFESSOR", {"Krishnamurthy Raman": ["K. K. Raman", "K.K. Raman"]})
+    monkeypatch.setattr("combine.build_professors.OTHER_NAMES", {"Krishnamurthy Raman": ["K. K. Raman", "K.K. Raman"]})
     combiner = Combiner()
     combiner.add_grades({"Raman, Krishnamurthy": {"courses": {
         "ACC 5943": {"title": "Financial Statement Analysis", "sections": [section("Fall 2025", "001", "Accounting")]},
@@ -179,6 +180,32 @@ def test_a_professor_with_two_names_is_one_professor(monkeypatch):
     raman = combiner.professors["Krishnamurthy Raman"]
     assert list(raman["courses"]["ACC 5943"]["semesters"]) == ["Fall 2025", "Fall 2026"]
     assert [profile["rmpId"] for profile in raman["rmp"]] == [3046461]
+
+
+# Real professors, their other names, a course they teach, and Rate My Professors profiles as
+# (name, number, reviewed course). The last list has the numbers of the profiles they should get.
+@pytest.mark.parametrize("name, other_names, course, profiles, expected", [
+    ("Ellis II, Ronald", {"Ronald Ellis II": ["Ron Ellis"]}, "MUS 3801", [("Ron Ellis", 1597981, "MUS3801")], [1597981]),
+    # "M. Neal Guentzel" has the same match key as "M Guentzel", and the first profile is still added once.
+    ("Guentzel, M", {"M Guentzel": ["M. Neal Guentzel", "Neal Guentzel"]}, "MMI 3713",
+     [("M. Guentzel", 405383, "MICRO3713"), ("Neal Guentzel", 2448638, "3713")], [405383, 2448638]),
+    # Only the second one has a review for a course they teach.
+    ("Camargo, Maria", {"Maria Camargo": ["Elena Camargo"]}, "AIS 1203",
+     [("Maria Camargo", 2373428, "KIN3321"), ("Elena Camargo", 2223765, "AIS1203")], [2223765]),
+])
+def test_a_professor_gets_the_profiles_under_their_other_names(monkeypatch, name, other_names, course, profiles, expected):
+    monkeypatch.setattr("combine.build_professors.OTHER_NAMES", other_names)
+    combiner = Combiner()
+    combiner.add_grades({name: {"courses": {course: {"title": "t", "sections": [section("Fall 2025", "001", "Biology")]}}}})
+    combiner.add_rmp({
+        base64.b64encode(f"Teacher-{number}".encode()).decode(): {
+            "name": profile_name, "department": "Biology", "avgRating": 3, "avgDifficulty": 3,
+            "wouldTakeAgainPercent": 50, "recentReviews": [{"course": reviewed}],
+        }
+        for profile_name, number, reviewed in profiles
+    })
+    (professor,) = combiner.professors.values()
+    assert [profile["rmpId"] for profile in professor["rmp"]] == expected
 
 
 def with_syllabi(taught, listed, emails):

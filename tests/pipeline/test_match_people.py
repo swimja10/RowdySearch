@@ -29,7 +29,6 @@ COURSES = {
 @pytest.fixture(autouse=True)
 def no_hand_lists(monkeypatch):
     """The tests don't change when somebody adds a name to matched_names.py."""
-    monkeypatch.setattr(match_people, "SAME_PROFESSOR", {})
     monkeypatch.setattr(match_people, "OTHER_NAMES", {})
     for name in ("SOMEBODY_ELSE", "ONE_PERSON", "TWO_PEOPLE"):
         monkeypatch.setattr(match_people, name, set())
@@ -286,7 +285,7 @@ def test_a_hand_list_with_an_unknown_professor_stops_the_run(monkeypatch):
 
 
 def test_a_professor_with_two_names_has_to_be_a_professor(monkeypatch):
-    monkeypatch.setattr(match_people, "SAME_PROFESSOR", {"Jeffrey Boone": ["Jeff Boone"]})
+    monkeypatch.setattr(match_people, "OTHER_NAMES", {"Jeffrey Boone": ["Jeff Boone"]})
     with pytest.raises(ValueError, match="Jeffrey Boone"):
         matcher(BOONE)
 

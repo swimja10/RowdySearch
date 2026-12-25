@@ -5,14 +5,11 @@ Every run of combine_data.py writes the names it isn't sure about to data/unsure
 Add each one to a list here, and run it again.
 """
 
-# Professor -> the names other sources have for them, when those would make them two professors.
-SAME_PROFESSOR = {
+# Professor -> their other names in any source: Bluebook, Simple Syllabus, Rate My Professors, the
+# directory or the faculty pages. Without degrees.
+OTHER_NAMES: dict[str, list[str]] = {
     # The grades say Krishnamurthy, and Simple Syllabus and Rate My Professors say K. K.
     "Krishnamurthy Raman": ["K. K. Raman", "K.K. Raman"],
-}
-
-# Professor -> their other names in the directory or on the faculty pages, without degrees.
-OTHER_NAMES: dict[str, list[str]] = {
     # Their syllabus has the other name.
     "Brenda Alvarado": ["Brenda Dominguez"],
     "Jeffery Boone": ["Jeff Boone"],

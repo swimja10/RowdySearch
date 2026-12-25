@@ -16,7 +16,7 @@ from combine.course_titles import TitleSources, full_titles
 from combine.departments import SHARED_UNITS, is_department, written_out
 from combine.files import SPLITS_FILE
 from combine.match_people import name_words
-from combine.matched_names import SAME_PROFESSOR
+from combine.matched_names import OTHER_NAMES
 from combine.professor_names import MatchKey, display_name, match_key
 from combine.schemas import Collected, Professor, Section, SectionKey, Splits
 
@@ -231,8 +231,11 @@ class Combiner:
         display = display or display_name(name)
         if display not in self.professors:
             self.professors[display] = {"courses": {}, "rmp": []}
-            for each in [name, *SAME_PROFESSOR.get(display, [])]:
-                self.names.setdefault(match_key(each), []).append(display)
+            for each in [name, *OTHER_NAMES.get(display, [])]:
+                same_name = self.names.setdefault(match_key(each), [])
+                # "M Guentzel" and "M. Neal Guentzel" have the same match key.
+                if display not in same_name:
+                    same_name.append(display)
         return display
 
     def find_professor(self, name: str, course: str | None = None) -> str:
