@@ -79,11 +79,14 @@ def combine_data() -> None:
     syllabi = load_collected("simple_syllabus_data.json")
     catalog = load_collected("catalog_data.json")
     splits = load_splits()
+    syllabus_emails = (
+        read_json(SYLLABUS_EMAILS_FILE) if SYLLABUS_EMAILS_FILE.exists() else {}
+    )
 
     combiner = Combiner(splits, catalog)
     combiner.add_grades(grades)
     combiner.add_bluebook(bluebook)
-    combiner.add_syllabi(syllabi, terms_with_grades(grades))
+    combiner.add_syllabi(syllabi, terms_with_grades(grades), syllabus_emails)
     combiner.add_rmp(load_collected("rmp_data.json"))
     titles_changed = combiner.use_full_titles()
     professors = combiner.sorted_output()
@@ -99,9 +102,6 @@ def combine_data() -> None:
     check_courses_listed(listed, all_courses)
     listed, catalog_titles = with_catalog_titles(listed, all_courses)
 
-    syllabus_emails = (
-        read_json(SYLLABUS_EMAILS_FILE) if SYLLABUS_EMAILS_FILE.exists() else {}
-    )
     matcher = Matcher(listed, combiner.names, all_courses, syllabus_emails)
     matches = matcher.match(
         directory_people(load_collected("directory_data.json")), faculty_people(catalog)
@@ -123,6 +123,7 @@ def combine_data() -> None:
         catalog_titles=catalog_titles,
     )
 
+    matches.to_read = sorted({*matches.to_read, *combiner.to_read})
     with open(TO_READ_FILE, "w", encoding="utf-8") as file:
         json.dump(matches.to_read, file)
     unsure = write_unsure_report(UNSURE_FILE, matches.unsure, matcher)

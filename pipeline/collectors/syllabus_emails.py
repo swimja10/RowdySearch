@@ -3,9 +3,10 @@
     cd pipeline
     python3 -m collectors.syllabus_emails
 
-combine_data.py matches most professors to the directory by name, and lists the syllabi of the
-rest in data/syllabi_to_read.json. run_collectors.py then runs this and combines again. After
-running combine_data.py by itself, do both by hand if it says there are syllabi to read.
+combine_data.py needs these emails for two things: to match a professor to the directory when
+their name isn't enough, and to see who teaches a section whose syllabus lists several people. It
+lists those syllabi in data/syllabi_to_read.json. run_collectors.py then runs this and combines
+again. After running combine_data.py by itself, do both by hand if it says there are syllabi to read.
 
 One syllabus is read at a time. Each is saved as soon as it's read, so a run that stops can be
 started again and only reads what's left.

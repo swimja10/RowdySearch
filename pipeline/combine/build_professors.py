@@ -15,6 +15,7 @@ from combine.course_codes import CourseCodes
 from combine.course_titles import TitleSources, full_titles
 from combine.departments import SHARED_UNITS, is_department, written_out
 from combine.files import SPLITS_FILE
+from combine.match_people import name_words
 from combine.matched_names import SAME_PROFESSOR
 from combine.professor_names import MatchKey, display_name, match_key
 from combine.schemas import Collected, Professor, Section, SectionKey, Splits
@@ -73,6 +74,23 @@ def syllabus_rows(instructor: dict[str, Any]) -> list[tuple[SectionKey, str, str
                 key = SectionKey(one_course, posted["term"], one_section)
                 rows.append((key, title, posted["syllabusCode"]))
     return rows
+
+
+def people_listed(syllabi: Collected) -> dict[SectionKey, list[str]]:
+    """Each section with the Simple Syllabus ids of everyone on its syllabus. That can be a
+    coordinator or an assistant too, not only who teaches it."""
+    people: dict[SectionKey, list[str]] = defaultdict(list)
+    for person_id, instructor in syllabi.items():
+        for key, _, _ in syllabus_rows(instructor):
+            if person_id not in people[key]:
+                people[key].append(person_id)
+    return people
+
+
+def is_on_page(name: str, emails: list[str]) -> bool:
+    """True when one of a syllabus's emails is this person's. Part of the name is enough: Andleeb
+    Irfan has andleeb.ara@utsa.edu."""
+    return any(name_words(name) & name_words(email.split("@")[0]) for email in emails)
 
 
 def terms_with_grades(grades: Collected) -> set[str]:
@@ -202,6 +220,8 @@ class Combiner:
         self.owners: dict[SectionKey, str] = {}
         # display name -> (term, department) of each graded section, for choosing their department
         self.departments: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        # The codes of the syllabi that list several people, and whose emails aren't saved yet
+        self.to_read: list[str] = []
         # course -> {title: how many sections had it, by source}, for choosing each title's full version
         self.titles: dict[str, dict[str, TitleSources]] = defaultdict(
             lambda: defaultdict(Counter)
@@ -314,20 +334,115 @@ class Combiner:
                 section["courseEvaluation"] = evaluated["courseEvaluation"]
                 self.count_title(code, course["title"], "bluebook")
 
-    def add_syllabi(self, syllabi: Collected, graded_terms: set[str]) -> None:
-        for instructor in syllabi.values():
-            rows = syllabus_rows(instructor)
-            # Whoever already has the most of these sections is taken to be this instructor.
-            known = Counter(
-                self.owners[key] for key, _, _ in rows if key in self.owners
+    def professor_on(
+        self, instructor: dict[str, Any], people: dict[SectionKey, list[str]]
+    ) -> str | None:
+        """The professor somebody on Simple Syllabus already is here, even by another name: "Dan
+        Karam" is whoever has Dan Karam's sections, Daniel Karam. None when there are no such sections.
+
+        A syllabus that lists several people doesn't count, or an assistant would be taken for
+        the coordinator who is on all their syllabi."""
+        known = Counter(
+            self.owners[key]
+            for key, _, _ in syllabus_rows(instructor)
+            if key in self.owners and len(people[key]) == 1
+        )
+        return known.most_common(1)[0][0] if known else None
+
+    def courses_taught(
+        self,
+        instructor: dict[str, Any],
+        people: dict[SectionKey, list[str]],
+        course: str,
+    ) -> set[str]:
+        """The courses somebody on Simple Syllabus has taught. Empty when nobody here has their name."""
+        professor = self.professor_on(instructor, people)
+        if professor is None:
+            if match_key(instructor["name"]) not in self.names:
+                return set()
+            professor = self.find_professor(instructor["name"], course)
+        return set(self.professors[professor]["courses"])
+
+    def pick_teacher(
+        self,
+        key: SectionKey,
+        syllabi: Collected,
+        people: dict[SectionKey, list[str]],
+        emails: list[str],
+    ) -> str:
+        """The id of the person who most likely teaches a section when Simple Syllabus lists
+        several. `emails` are the ones on the syllabus's own page."""
+        # Simple Syllabus also lists people who only edit the syllabus. The page leaves them out.
+        on_page = [
+            each for each in people[key] if is_on_page(syllabi[each]["name"], emails)
+        ]
+        candidates = on_page or people[key]
+
+        # Somebody who taught this course before, or else anything before.
+        taught = {
+            each: self.courses_taught(syllabi[each], people, key.course)
+            for each in candidates
+        }
+        this_course = set(self.codes.current(key.course))
+        candidates = (
+            [each for each in candidates if taught[each] & this_course]
+            or [each for each in candidates if taught[each]]
+            or candidates
+        )
+
+        # A coordinator is on many syllabi, so whoever is on the fewest that term.
+        def sections_that_term(person_id: str) -> int:
+            return sum(
+                person_id in listed
+                for section, listed in people.items()
+                if section.term == key.term
             )
-            professor = known.most_common(1)[0][0] if known else None
+
+        return min(candidates, key=sections_that_term)
+
+    def pick_teachers(
+        self,
+        syllabi: Collected,
+        people: dict[SectionKey, list[str]],
+        graded_terms: set[str],
+        syllabus_emails: dict[str, list[str]],
+    ) -> dict[SectionKey, str]:
+        """Who teaches each new section whose syllabus lists several people, by their id."""
+        teachers: dict[SectionKey, str] = {}
+        for instructor in syllabi.values():
+            for key, _, code in syllabus_rows(instructor):
+                is_new = key not in self.sections and key.term not in graded_terms
+                if not is_new or len(people[key]) == 1 or key in teachers:
+                    continue
+                if code not in syllabus_emails:
+                    self.to_read.append(code)
+                emails = syllabus_emails.get(code, [])
+                teachers[key] = self.pick_teacher(key, syllabi, people, emails)
+        return teachers
+
+    def add_syllabi(
+        self,
+        syllabi: Collected,
+        graded_terms: set[str],
+        syllabus_emails: dict[str, list[str]],
+    ) -> None:
+        """`syllabus_emails` is what collectors/syllabus_emails.py saved: syllabus code -> emails."""
+        people = people_listed(syllabi)
+        # All picked before any section is added, so "taught before" is only what was taught before.
+        teachers = self.pick_teachers(syllabi, people, graded_terms, syllabus_emails)
+
+        for person_id, instructor in syllabi.items():
+            rows = syllabus_rows(instructor)
+            professor = self.professor_on(instructor, people)
 
             for key, title, syllabus_code in rows:
                 self.count_title(key.course, title, "syllabus")
                 if key not in self.sections:
                     # A syllabus only makes a new section in a term that has no grades yet.
                     if key.term in graded_terms:
+                        continue
+                    # Somebody else on this syllabus teaches it.
+                    if teachers.get(key, person_id) != person_id:
                         continue
                     # Every row is the same instructor, so the first professor found is kept.
                     professor = professor or self.find_professor(

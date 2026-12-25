@@ -32,7 +32,8 @@ def run_pipeline() -> None:
     collect_bluebook()
 
     combine_data()
-    # Some professors can only be matched by the email on their syllabus.
+    # The emails on some syllabi are needed too: to match a professor to the directory, and to see
+    # who teaches a section that lists several people.
     if json.loads(TO_READ_FILE.read_text()):
         collect_syllabus_emails()
         combine_data()

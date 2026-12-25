@@ -170,7 +170,7 @@ def test_a_professor_with_two_names_is_one_professor(monkeypatch):
     }}})
     combiner.add_syllabi({"an-id": {"name": "K. K. Raman", "courses": {
         "ACC 5943": {"title": "Financial Statement Analysis", "sections": [{"term": "Fall 2026", "section": "001", "syllabusCode": "abc123xyz"}]},
-    }}}, {"Fall 2025"})
+    }}}, {"Fall 2025"}, {})
     combiner.add_rmp({"VGVhY2hlci0zMDQ2NDYx": {
         "name": "K.K. Raman", "department": "Accounting", "avgRating": 3, "avgDifficulty": 3,
         "wouldTakeAgainPercent": 50, "recentReviews": [],
@@ -179,6 +179,95 @@ def test_a_professor_with_two_names_is_one_professor(monkeypatch):
     raman = combiner.professors["Krishnamurthy Raman"]
     assert list(raman["courses"]["ACC 5943"]["semesters"]) == ["Fall 2025", "Fall 2026"]
     assert [profile["rmpId"] for profile in raman["rmp"]] == [3046461]
+
+
+def with_syllabi(taught, listed, emails):
+    """A Combiner with these graded Fall 2025 sections, {name: [codes]}, and then these syllabi,
+    {name: [(code, term, section)]}. A section's syllabus code is "BIO 1221 001"."""
+    combiner = Combiner()
+    combiner.add_grades({
+        name: {"courses": {code: {"title": "t", "sections": [section("Fall 2025", f"{number}", "Biology")]} for code in codes}}
+        for number, (name, codes) in enumerate(taught.items())
+    })
+    syllabi = {}
+    for name, rows in listed.items():
+        courses = {}
+        for code, term, number in rows:
+            posted = {"term": term, "section": number, "syllabusCode": f"{code} {number}"}
+            courses.setdefault(code, {"title": "t", "sections": []})["sections"].append(posted)
+        syllabi[f"id of {name}"] = {"name": name, "courses": courses}
+    combiner.add_syllabi(syllabi, {"Fall 2025"}, emails)
+    return combiner
+
+
+def teachers(combiner, term="Fall 2026"):
+    return {f"{key.course} {key.section}": name for key, name in combiner.owners.items() if key.term == term}
+
+
+# Real people and courses. John McMurray is the coordinator, and never taught anything.
+BIO_1221 = {
+    "John McMurray": [("BIO 1221", "Fall 2026", "001"), ("BIO 1221", "Fall 2026", "002")],
+    "Taylor Clanton": [("BIO 1221", "Fall 2026", "001")],
+}
+
+
+def test_a_syllabus_with_several_people_goes_to_who_taught_the_course_before():
+    combiner = with_syllabi({"Clanton, Taylor": ["BIO 1221"]}, BIO_1221, {})
+    assert teachers(combiner) == {"BIO 1221 001": "Taylor Clanton", "BIO 1221 002": "John McMurray"}
+
+
+def test_having_taught_this_course_counts_before_having_taught_another():
+    taught = {"McMurray, John": ["BIO 1201"], "Clanton, Taylor": ["BIO 1221"]}
+    assert teachers(with_syllabi(taught, BIO_1221, {}))["BIO 1221 001"] == "Taylor Clanton"
+
+
+def test_having_taught_anything_counts_when_nobody_taught_the_course():
+    combiner = with_syllabi({"McMurray, John": ["BIO 1201"]}, BIO_1221, {})
+    assert teachers(combiner)["BIO 1221 001"] == "John McMurray"
+
+
+def test_without_anything_to_go_on_it_is_who_is_on_the_fewest_sections():
+    assert teachers(with_syllabi({}, BIO_1221, {}))["BIO 1221 001"] == "Taylor Clanton"
+
+
+# CS 3443 in Summer 2026: Hend Alkittawi taught it before, but only Juan Valadez is on the page.
+CS_3443 = {"Hend Alkittawi": [("CS 3443", "Fall 2026", "01T")], "Juan Valadez": [("CS 3443", "Fall 2026", "01T")]}
+
+
+@pytest.mark.parametrize("emails, teacher", [
+    (["juan.valadez@utsa.edu"], "Juan Valadez"),
+    (["juan.valadez@utsa.edu", "juan.valadez@utsa.edu"], "Juan Valadez"),  # some pages have it twice
+    (["juan.v@utsa.edu"], "Juan Valadez"),  # part of the name is enough
+    (["juan.valadez@utsa.edu", "somebody.else@utsa.edu"], "Juan Valadez"),
+    # The page has both or neither, so it's who taught the course before.
+    (["juan.valadez@utsa.edu", "hend.alkittawi@utsa.edu"], "Hend Alkittawi"),
+    (["somebody.else@utsa.edu"], "Hend Alkittawi"),
+    ([], "Hend Alkittawi"),
+])
+def test_somebody_who_is_not_on_the_syllabus_page_does_not_teach_it(emails, teacher):
+    combiner = with_syllabi({"Alkittawi, Hend": ["CS 3443"]}, CS_3443, {"CS 3443 01T": emails})
+    assert teachers(combiner) == {"CS 3443 01T": teacher}
+    assert combiner.to_read == []
+
+
+def test_only_syllabi_with_several_people_are_listed_to_read():
+    assert with_syllabi({}, BIO_1221, {}).to_read == ["BIO 1221 001"]
+
+
+def test_an_assistant_is_not_taken_for_their_coordinator():
+    # Sevan Alwan is on Andrew Rodriguez's BIO 1201 syllabus, and teaches BIO 1203 alone.
+    combiner = with_syllabi({"Rodriguez, Andrew": ["BIO 1201"]}, {
+        "Andrew Rodriguez": [("BIO 1201", "Fall 2025", "0")],
+        "Sevan Alwan": [("BIO 1201", "Fall 2025", "0"), ("BIO 1203", "Fall 2026", "013")],
+    }, {})
+    assert teachers(combiner) == {"BIO 1203 013": "Sevan Alwan"}
+
+
+def test_a_nickname_is_the_professor_whose_sections_they_have():
+    combiner = with_syllabi({"Karam, Daniel": ["KIN 3313"]}, {
+        "Dan Karam": [("KIN 3313", "Fall 2025", "0"), ("KIN 3313", "Fall 2026", "001")],
+    }, {})
+    assert teachers(combiner) == {"KIN 3313 001": "Daniel Karam"}
 
 
 def test_a_split_has_to_place_every_department():
