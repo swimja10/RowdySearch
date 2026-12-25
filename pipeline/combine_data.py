@@ -176,7 +176,9 @@ def former_titles(description: str) -> list[str]:
     '(Formerly titled "Developmental Psychology.")' -> ["Developmental Psychology"]."""
     old_titles: list[str] = []
     # "Formally" is the catalog's own typo.
-    for note in re.findall(r"(?:Formerly|Formally|Previously) [Tt]itled:? *(.*)", description):
+    for note in re.findall(
+        r"(?:Formerly|Formally|Previously) [Tt]itled:? *(.*)", description
+    ):
         # Most are in quotes, and a course can have two: "Title A" and "Title B".
         quoted = re.match(r'["“][^"”]+["”](?: and ["“][^"”]+["”])*', note)
         if quoted:
@@ -886,7 +888,10 @@ def catalog_places(catalog: Collected) -> dict[str, Home]:
     for college_name, college in catalog.items():
         places[plain_name(college_name)] = {"college": college_name, "department": None}
         for department in college["departments"]:
-            places[plain_name(department)] = {"college": college_name, "department": department}
+            places[plain_name(department)] = {
+                "college": college_name,
+                "department": department,
+            }
     return places
 
 
@@ -899,7 +904,9 @@ def homes_named(name: str, places: dict[str, Home]) -> list[Home]:
     return [places[plain_name(each)] for each in names if plain_name(each) in places]
 
 
-def professor_home(directory: list[Home], faculty: list[Home], graded: list[Home]) -> Home | None:
+def professor_home(
+    directory: list[Home], faculty: list[Home], graded: list[Home]
+) -> Home | None:
     """The department and college a professor is in now, from what each source says.
 
     The directory is the most current, then the faculty pages, then the grades. The first one
@@ -909,7 +916,9 @@ def professor_home(directory: list[Home], faculty: list[Home], graded: list[Home
     for homes in sources:
         in_department = [home for home in homes if home["department"]]
         if in_department:
-            return next((home for home in in_department if home in graded), in_department[0])
+            return next(
+                (home for home in in_department if home in graded), in_department[0]
+            )
     # No department anywhere, so the college is all there is: "Honors College".
     return next((home for homes in sources for home in homes), None)
 
@@ -922,7 +931,9 @@ def professor_titles(directory: list[str], faculty: list[str]) -> list[str]:
     titles = directory
     if not any(RANK.search(title) for title in directory):
         # "Professor and Dean" already says "Dean".
-        others = [title for title in directory if not any(title in each for each in faculty)]
+        others = [
+            title for title in directory if not any(title in each for each in faculty)
+        ]
         titles = faculty + others
     # match only finds a rank at the start of a title.
     return sorted(dict.fromkeys(titles), key=lambda title: not RANK.match(title))
@@ -946,7 +957,13 @@ def with_homes_and_titles(
         directory = matches.directory.get(name, [])
         faculty = matches.faculty.get(name, [])
         home = professor_home(
-            homes([place for each in directory for place in each.departments + each.colleges]),
+            homes(
+                [
+                    place
+                    for each in directory
+                    for place in each.departments + each.colleges
+                ]
+            ),
             homes([place for each in faculty for place in each.departments]),
             homes([professor["department"]] if professor["department"] else []),
         )
