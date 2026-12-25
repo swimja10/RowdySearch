@@ -1,5 +1,5 @@
 """Who is who when a professor's name isn't enough, settled by hand. match_people.py reads these lists,
-and combine_data.py reads the first one.
+combine_data.py reads the first one, and same_names.py reads the last one.
 
 Every run of combine_data.py writes the names it isn't sure about to data/unsure_matches.md.
 Add each one to a list here, and run it again.
@@ -84,7 +84,49 @@ ONE_PERSON = {
 }
 
 # Two people with one name. Nobody is matched to them until professor_splits.json has the name.
-TWO_PEOPLE = {
-    "Amir Karimi",
-    "Jennifer Smith",
+# Then the name comes out of here.
+TWO_PEOPLE: set[str] = set()
+
+# Looked at, and the name is one professor. same_name_report.md leaves these out.
+CHECKED_NAMES = {
+    "Abelardo Ramirez-Hernandez",
+    "Andres Romero-Sanchez",
+    "Annette Portillo",
+    "Benjamin Anderson",
+    "Caren Albarian",
+    "Charles Wright",
+    "Chia Hsu",
+    "Claire Walton",
+    "David Senseman",
+    "Dhireesha Kudithipudi",
+    "Elizabeth Reichman",
+    "Elizabeth Sooby",
+    "Itamar Lerner",
+    "James McDonald",
+    "Jenny Hsieh",
+    "Joel Mejia",
+    "John Millican",
+    "John Murphy",
+    "John Prevost",
+    "Karina Vielma",
+    "Kenny Walker",
+    "Langston Clark",
+    "Laura Oliver",
+    "Laurie Lewis",
+    "Lesleigh Ring",
+    "Marc Perry",
+    "Mario Salas",
+    "Matias De Paula",
+    "Michael Noll",
+    "Palden Lama",
+    "Paul Hunt",
+    "Peyman Najafirad",
+    "Ram Krishnan",
+    "Sara Valdes Cavazos",
+    "Sarah Serpas",
+    "Susan Dill",
+    "Uchenna Emenaha",
+    # Two people, and they have two names already.
+    "Carlos Montoya Rodriguez",
+    "Carlos Rodriguez",
 }

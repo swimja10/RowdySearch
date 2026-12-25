@@ -1,1 +1,22 @@
-{}
+{
+  "Amir Karimi": {
+    "Amir Karimi (Business)": [
+      "Management Science & Statisti",
+      "COB (Admin Unit)"
+    ],
+    "Amir Karimi (Engineering)": [
+      "Mechanical Engineering",
+      "Mech, Aerospace, & Indust Engr",
+      "Engineering/Integrated Design"
+    ]
+  },
+  "Jennifer Smith": {
+    "Jennifer Smith (Biology)": [
+      "Integrative Biology",
+      "Biology, Health, & Environment"
+    ],
+    "Jennifer Smith (Film)": [
+      "Philosophy & Classics"
+    ]
+  }
+}

@@ -18,7 +18,8 @@ from combine_data import (
 )
 from course_titles import abbreviates, full_titles
 from match_people import Matches, Person
-from same_names import find_same_names
+import same_names
+from same_names import find_same_names, write_report
 
 # ---------------------------------------------------------------- titles
 
@@ -219,6 +220,22 @@ def test_bluebook_and_simple_syllabus_are_signs_too():
     assert find_same_names(grades, {}, {}) == []
     assert find_same_names(grades, bluebook, {})[0]["clues"] == 1
     assert find_same_names(grades, bluebook, syllabi)[0]["clues"] == 2
+
+
+def test_the_report_leaves_out_a_name_a_person_has_settled(tmp_path, monkeypatch):
+    grades = {
+        name: {"courses": {
+            "BIO 1203": {"title": "t", "sections": [section("Fall 2024", f"00{n}", "Integrative Biology") for n in range(3)]},
+            "HUM 2023": {"title": "t", "sections": [section("Fall 2024", f"00{n}", "Philosophy & Classics", "Liberal and Fine Arts") for n in range(3)]},
+        }}
+        for name in ("Smith, Jennifer", "Prevost, John", "Lee, Ana")
+    }
+    monkeypatch.setattr(same_names, "CHECKED_NAMES", {"John Prevost"})
+    report = tmp_path / "report.md"
+    found = write_report(report, grades, {}, {}, SPLIT)
+    assert [entry["name"] for entry in found] == ["Ana Lee"]
+    text = report.read_text()
+    assert "## Ana Lee" in text and "Prevost" not in text and "Smith" not in text
 
 # ---------------------------------------------------------------- old course codes
 

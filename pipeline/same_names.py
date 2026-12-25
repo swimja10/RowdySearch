@@ -1,8 +1,9 @@
 """Finds names that may be two different professors, and writes them to data/same_name_report.md.
 
 The grade spreadsheets only give "Last, First", so two professors with the same name arrive as
-one. Nothing here splits anyone. It lists the names worth a look, with what points that way, and
-data/professor_splits.json is where a name confirmed to be two people is written down by hand.
+one. Nothing here splits anyone. It lists the names worth a look, with what points that way, until
+a person writes the answer down: two people in data/professor_splits.json, and one person in
+CHECKED_NAMES in matched_names.py.
 
 Three things point to two people:
   1. They teach in two colleges with no subject or department in common.
@@ -21,6 +22,7 @@ from typing import Any, NamedTuple, TypedDict
 
 from collectors.common_format import term_key
 from departments import is_department, written_out
+from matched_names import CHECKED_NAMES
 from professor_names import MatchKey, display_name, match_key, middle_names
 
 # Sections here don't say what a professor's own field is, so they don't count as a second college.
@@ -49,6 +51,7 @@ REPORT_INTRODUCTION = [
     "",
     "To split a name, add it to `data/professor_splits.json` and run `pipeline/combine_data.py` again.",
     "Each person gets the departments whose sections are theirs, spelled as they are here.",
+    "If it's one person, add the name to `CHECKED_NAMES` in `pipeline/matched_names.py`.",
     "",
 ]
 
@@ -284,10 +287,10 @@ def instructor_text(instructor: SyllabusInstructor) -> str:
     return f"{instructor.name} (id {instructor.id[:8]}, {subjects})"
 
 
-def name_lines(entry: SameName, is_split: bool) -> list[str]:
+def name_lines(entry: SameName) -> list[str]:
     """The report's lines for one name."""
     lines = [
-        f"## {entry['name']}{' (already split)' if is_split else ''}",
+        f"## {entry['name']}",
         "",
         f"{entry['clues']} of 3 signs.",
         "",
@@ -312,7 +315,7 @@ def name_lines(entry: SameName, is_split: bool) -> list[str]:
         others = ", ".join(entry["shares_name_with"])
         lines.append(f"- The same first and last name as: {others}")
 
-    if entry["unrelated"] and not is_split:
+    if entry["unrelated"]:
         lines += split_advice(entry)
     lines.append("")
     return lines
@@ -325,16 +328,20 @@ def write_report(
     syllabi: Collected,
     splits: dict[str, Any],
 ) -> list[SameName]:
-    found = find_same_names(grades, bluebook, syllabi)
-    already_split = sum(entry["name"] in splits for entry in found)
+    """Writes the names nobody has settled yet, and returns them."""
+    found = [
+        entry
+        for entry in find_same_names(grades, bluebook, syllabi)
+        if entry["name"] not in splits and entry["name"] not in CHECKED_NAMES
+    ]
 
     lines = [
         *REPORT_INTRODUCTION,
-        f"{len(found)} names, {already_split} already split.",
+        f"{len(found)} names.",
         "",
     ]
     for entry in found:
-        lines += name_lines(entry, is_split=entry["name"] in splits)
+        lines += name_lines(entry)
 
     path.write_text("\n".join(lines), encoding="utf-8")
     return found

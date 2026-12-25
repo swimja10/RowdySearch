@@ -164,6 +164,18 @@ def test_a_shared_name_goes_to_the_one_in_that_department():
     assert matches.counts["faculty pages"] == {"matched": 0, "unsure": 1, "nobody": 0}
 
 
+def test_two_people_with_one_name_on_the_faculty_pages_each_get_their_own():
+    # Both Jennifer Smiths are "Smith, Jennifer" there. The departments are made up.
+    matches = matcher({
+        "Jennifer Smith": professor(("COM 3523", "Fall 2026", None)),
+        "Jennifer Alison Smith": professor(("PSY 3523", "Fall 2026", None)),
+    }).match([], faculty(("Smith, Jennifer", "Department of Communication"), ("Smith, Jennifer", "Department of Psychology")))
+    assert {name: [person.departments for person in people] for name, people in matches.faculty.items()} == {
+        "Jennifer Smith": [["Department of Communication"]],
+        "Jennifer Alison Smith": [["Department of Psychology"]],
+    }
+
+
 def test_somebody_with_no_sections_is_left_out():
     matches = matcher({}).match(directory(("Taylor Eighmy, Ph.D.", "president@utsa.edu", "Office")), [])
     assert matched(matches) == {}

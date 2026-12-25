@@ -72,18 +72,18 @@ def directory_people(directory: dict[str, Any]) -> list[Person]:
 
 
 def faculty_people(catalog: dict[str, Any]) -> list[Person]:
-    """Everyone on the catalog's faculty pages, one for each name."""
-    people: dict[str, Person] = {}
+    """Everyone on the catalog's faculty pages, once for each page that lists them. They aren't
+    joined by name, because two people can share one: "Smith, Jennifer" is on two pages."""
+    people: list[Person] = []
     for college_name, college in catalog.items():
         places = [(college_name, college["faculty"])]
         for department_name, department in college["departments"].items():
             places.append((department_name, department["faculty"]))
         for place, faculty in places:
             for name, entry in faculty.items():
-                person = people.setdefault(name, Person(name, faculty_key(name)))
-                person.departments.append(place)
-                person.titles.append(entry["title"])
-    return list(people.values())
+                key = faculty_key(name)
+                people.append(Person(name, key, departments=[place], titles=[entry["title"]]))
+    return people
 
 
 def department_words(name: str) -> set[str]:
