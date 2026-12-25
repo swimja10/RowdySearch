@@ -149,12 +149,12 @@ def full_titles(titles: dict[str, TitleSources]) -> dict[str, str]:
 
 
 def section_title(title: str, catalog_title: str) -> str:
-    """The catalog's title, when a section's title is a short form of it: "Sustainable Land Use Mgmt".
+    """The catalog's title, when a section's title is a short form of it ("Sustainable Land Use Mgmt")
+    or only has its spaces in other places ("BusinessAnalytics Applications").
     Any other title stays, because it can be the topic of a topics course."""
     cut_off = len(title.strip()) in (CUT_OFF_AT - 1, CUT_OFF_AT)
-    if words(title) == words(catalog_title) or abbreviates(
-        title, catalog_title, cut_off
-    ):
+    same_without_spaces = "".join(words(title)) == "".join(words(catalog_title))
+    if same_without_spaces or abbreviates(title, catalog_title, cut_off):
         return catalog_title
     return title
 

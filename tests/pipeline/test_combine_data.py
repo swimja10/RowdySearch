@@ -662,6 +662,13 @@ def test_a_course_missing_from_the_course_list_stops_the_run():
     ("Conducting Innovative Research", "Conducting Innovative Research and Discovery", "Conducting Innovative Research and Discovery"),
     # PAD 5363: the same words, written another way.
     ("Public Budgeting & Finance", "Public Budgeting and Finance", "Public Budgeting and Finance"),
+    # BAN 5003, BIO 3173, BAN 4203 and ISC 4893: a space in the wrong place, or a missing one.
+    ("Introduction to Business Analytics and Artificial Intelligen ce", "Introduction to Business Analytics and Artificial Intelligence",
+     "Introduction to Business Analytics and Artificial Intelligence"),
+    ("Critical Analysis and Reasoning Skills Related to Human Heal th", "Critical Analysis and Reasoning Skills Related to Human Health",
+     "Critical Analysis and Reasoning Skills Related to Human Health"),
+    ("BusinessAnalytics Applications", "Business Analytics Applications", "Business Analytics Applications"),
+    ("Cyber Security Capstone", "Cybersecurity Capstone", "Cybersecurity Capstone"),
     # CRJ 6303 is a topic, and BAN 3053 is an old title.
     ("Policing and the Law", "Seminar on Topics in Policing", "Policing and the Law"),
     ("Management Science and Operations Technology", "Business Modeling and Optimization", "Management Science and Operations Technology"),
