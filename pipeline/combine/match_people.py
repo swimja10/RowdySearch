@@ -36,7 +36,16 @@ from combine.professor_names import (
 SYLLABUS_LINK = "https://utsa.simplesyllabus.com/en-US/doc/"
 
 # Words that are in too many departments' names to say which one it is.
-COMMON_WORDS = {"and", "college", "department", "for", "of", "school", "science", "sciences"}
+COMMON_WORDS = {
+    "and",
+    "college",
+    "department",
+    "for",
+    "of",
+    "school",
+    "science",
+    "sciences",
+}
 COMMON_WORDS |= {"studies", "the"}
 
 # Syllabus code -> the emails on that syllabus. Empty when it has none.
@@ -51,7 +60,9 @@ class Person:
     key: MatchKey | None
     email: str | None = None
     departments: list[str] = field(default_factory=list)
-    colleges: list[str] = field(default_factory=list)  # the directory's, one for each department
+    colleges: list[str] = field(
+        default_factory=list
+    )  # the directory's, one for each department
     titles: list[str] = field(default_factory=list)  # "Professor", "Department Chair"
 
 
@@ -82,7 +93,9 @@ def faculty_people(catalog: dict[str, Any]) -> list[Person]:
         for place, faculty in places:
             for name, entry in faculty.items():
                 key = faculty_key(name)
-                people.append(Person(name, key, departments=[place], titles=[entry["title"]]))
+                people.append(
+                    Person(name, key, departments=[place], titles=[entry["title"]])
+                )
     return people
 
 
@@ -142,7 +155,9 @@ class Unsure:
 
 @dataclass
 class Matches:
-    directory: dict[str, list[Person]]  # professor -> their entry, or two for one person
+    directory: dict[
+        str, list[Person]
+    ]  # professor -> their entry, or two for one person
     faculty: dict[str, list[Person]]  # professor -> their faculty page listings
     unsure: list[Unsure]
     to_read: list[str]  # the codes of the syllabi whose emails aren't saved yet
@@ -181,7 +196,22 @@ class Matcher:
             for code in professor["courses"]:
                 for home in courses[code]["homes"]:
                     departments.add(home["department"] or home["college"])
-            self.department_words[name] = set().union(*map(department_words, departments))
+            self.department_words[name] = set().union(
+                *map(department_words, departments)
+            )
+
+        # What match() has found so far.
+        self.matched: dict[str, list[Person]] = defaultdict(list)  # from the directory
+        self.nobody: list[
+            Person
+        ] = []  # in the directory, and no professor has their name
+        # How many people in the directory have a name that could be several people's
+        self.undecided = 0
+        self.unsure: list[Unsure] = []
+        self.to_read: list[str] = []
+        self.pages: dict[str, list[Person]] = defaultdict(
+            list
+        )  # from the faculty pages
 
     def fits(self, professor: str, person: Person) -> bool:
         """True when a person's department is one the professor teaches in."""
@@ -218,54 +248,66 @@ class Matcher:
         """The newest of these syllabi, unless one of them was read already."""
         return [] if any(code in self.syllabus_emails for code in codes) else codes[:1]
 
-    def match(self, directory: list[Person], faculty: list[Person]) -> Matches:
-        matched: dict[str, list[Person]] = defaultdict(list)
-        unsure: list[Unsure] = []
-        to_read: list[str] = []
-        nobody: list[Person] = []
-        shared = 0  # people whose name several professors have
+    def match_directory(self, directory: list[Person]) -> None:
+        """Matches the people whose name, or the name in their email, is one professor's."""
         for person in directory:
             found = self.find(person)
             if len(found) == 1:
-                matched[found[0]].append(person)
+                self.matched[found[0]].append(person)
             elif found:
-                shared += 1
+                self.undecided += 1
             else:
-                nobody.append(person)
+                self.nobody.append(person)
 
-        # Two people matched to one professor: the directory has somebody twice, or it's a name
-        # two people share.
-        for name in sorted(set(matched) | TWO_PEOPLE):
-            if name not in TWO_PEOPLE and (len(matched[name]) == 1 or name in ONE_PERSON):
+    def set_aside_shared(self) -> None:
+        """Takes back the professors that two people matched. The directory has somebody twice, or
+        it's a name two people share."""
+        for name in sorted(set(self.matched) | TWO_PEOPLE):
+            if name not in TWO_PEOPLE and (
+                len(self.matched[name]) == 1 or name in ONE_PERSON
+            ):
                 continue
-            people = matched.pop(name, [])
-            shared += len(people)
+            people = self.matched.pop(name, [])
+            self.undecided += len(people)
             newest = []
             for codes in syllabi_by_subject(self.professors[name]).values():
-                to_read += self.unread(codes)
+                self.to_read += self.unread(codes)
                 newest.append(codes[0])
             if name not in TWO_PEOPLE:
-                unsure.append(Unsure(name, people, newest))
+                self.unsure.append(Unsure(name, people, newest))
 
-        for name in sorted(set(self.professors) - set(matched) - TWO_PEOPLE - SOMEBODY_ELSE):
+    def match_by_syllabus(self) -> None:
+        """Matches the professors who are left to somebody with a similar name, when that person's
+        email is on their syllabus."""
+        left = set(self.professors) - set(self.matched) - TWO_PEOPLE - SOMEBODY_ELSE
+        for name in sorted(left):
             similar = [
                 person
-                for person in nobody
-                if name_words(name) & name_words(person.name) and self.fits(name, person)
+                for person in self.nobody
+                if name_words(name) & name_words(person.name)
+                and self.fits(name, person)
             ]
             person = self.by_syllabus(name, similar)
             if person:
-                matched[name].append(person)
+                self.matched[name].append(person)
             elif similar:
                 codes = [code for _, _, code in syllabi(self.professors[name])]
-                to_read += self.unread(codes)
-                # A first name alone is only worth asking a person about if the email agrees.
-                relatives = [each for each in similar if share_a_surname(name, each.name)]
+                self.to_read += self.unread(codes)
+                # When only the first name is the same, it's most likely somebody else, so a person
+                # isn't asked.
+                relatives = [
+                    each for each in similar if share_a_surname(name, each.name)
+                ]
                 if relatives:
-                    unsure.append(Unsure(name, relatives, codes[:1]))
+                    self.unsure.append(Unsure(name, relatives, codes[:1]))
 
-        in_directory = {person.key: name for name, people in matched.items() for person in people}
-        pages: dict[str, list[Person]] = defaultdict(list)
+    def match_faculty_pages(self, faculty: list[Person]) -> dict[str, int]:
+        """Matches the people on the faculty pages, and returns how many matched."""
+        in_directory = {
+            person.key: name
+            for name, people in self.matched.items()
+            for person in people
+        }
         counts = {"matched": 0, "unsure": 0, "nobody": 0}
         for person in faculty:
             found = self.find(person)
@@ -273,24 +315,32 @@ class Matcher:
             if not found and person.key in in_directory:
                 found = [in_directory[person.key]]
             if len(found) == 1 and found[0] not in TWO_PEOPLE:
-                pages[found[0]].append(person)
+                self.pages[found[0]].append(person)
                 counts["matched"] += 1
             else:
                 counts["unsure" if found else "nobody"] += 1
+        return counts
 
-        in_both = {id(person) for people in matched.values() for person in people}
+    def match(self, directory: list[Person], faculty: list[Person]) -> Matches:
+        self.match_directory(directory)
+        self.set_aside_shared()
+        self.match_by_syllabus()
+        page_counts = self.match_faculty_pages(faculty)
+
+        # Somebody can be matched to two professors, and counts once.
+        in_both = {id(person) for people in self.matched.values() for person in people}
         return Matches(
-            directory=dict(matched),
-            faculty=dict(pages),
-            unsure=unsure,
-            to_read=sorted(set(to_read)),
+            directory=dict(self.matched),
+            faculty=dict(self.pages),
+            unsure=self.unsure,
+            to_read=sorted(set(self.to_read)),
             counts={
                 "directory": {
                     "matched": len(in_both),
-                    "unsure": shared,
-                    "nobody": len(directory) - len(in_both) - shared,
+                    "unsure": self.undecided,
+                    "nobody": len(directory) - len(in_both) - self.undecided,
                 },
-                "faculty pages": counts,
+                "faculty pages": page_counts,
             },
         )
 
