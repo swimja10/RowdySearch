@@ -21,9 +21,9 @@ from pathlib import Path
 from typing import Any, NamedTuple, TypedDict
 
 from collectors.common_format import term_key
-from departments import is_department, written_out
-from matched_names import CHECKED_NAMES
-from professor_names import MatchKey, display_name, match_key, middle_names
+from combine.departments import is_department, written_out
+from combine.matched_names import CHECKED_NAMES
+from combine.professor_names import MatchKey, display_name, match_key, middle_names
 
 # Sections here don't say what a professor's own field is, so they don't count as a second college.
 SHARED_COLLEGES = {
@@ -51,7 +51,7 @@ REPORT_INTRODUCTION = [
     "",
     "To split a name, add it to `data/professor_splits.json` and run `pipeline/combine_data.py` again.",
     "Each person gets the departments whose sections are theirs, spelled as they are here.",
-    "If it's one person, add the name to `CHECKED_NAMES` in `pipeline/matched_names.py`.",
+    "If it's one person, add the name to `CHECKED_NAMES` in `pipeline/combine/matched_names.py`.",
     "",
 ]
 

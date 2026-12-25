@@ -13,6 +13,6 @@ Simple Syllabus sometimes has the same person twice. Check before splitting anyo
 
 To split a name, add it to `data/professor_splits.json` and run `pipeline/combine_data.py` again.
 Each person gets the departments whose sections are theirs, spelled as they are here.
-If it's one person, add the name to `CHECKED_NAMES` in `pipeline/matched_names.py`.
+If it's one person, add the name to `CHECKED_NAMES` in `pipeline/combine/matched_names.py`.
 
 0 names.

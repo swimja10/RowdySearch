@@ -18,14 +18,14 @@ from pathlib import Path
 from typing import Any
 
 from collectors.common_format import term_key
-from matched_names import (
+from combine.matched_names import (
     ONE_PERSON,
     OTHER_NAMES,
     SAME_PROFESSOR,
     SOMEBODY_ELSE,
     TWO_PEOPLE,
 )
-from professor_names import (
+from combine.professor_names import (
     MatchKey,
     directory_key,
     email_key,
@@ -300,7 +300,7 @@ REPORT_INTRODUCTION = """# Professors to match by hand
 Made by `pipeline/combine_data.py`. Nobody here is matched to the directory yet.
 
 Each professor below has a similar name in the directory, in a department they teach in. Open the
-syllabus to see who they are, add them to a list in `pipeline/matched_names.py`, and run
+syllabus to see who they are, add them to a list in `pipeline/combine/matched_names.py`, and run
 `pipeline/combine_data.py` again:
 
 - The same person: `OTHER_NAMES`

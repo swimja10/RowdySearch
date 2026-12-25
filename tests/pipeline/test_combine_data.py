@@ -16,10 +16,10 @@ from combine_data import (
     get_moved_codes, homes_named, main_department, professor_home, professor_titles, split_cross_listed_title,
     taught_numbers, unlisted_courses, with_catalog_titles, with_homes_and_titles, without_courses,
 )
-from course_titles import abbreviates, full_titles
-from match_people import Matches, Person
-import same_names
-from same_names import find_same_names, write_report
+from combine.course_titles import abbreviates, full_titles
+from combine.match_people import Matches, Person
+from combine import same_names
+from combine.same_names import find_same_names, write_report
 
 # ---------------------------------------------------------------- titles
 

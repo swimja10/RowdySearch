@@ -30,9 +30,15 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, NamedTuple, NotRequired, TypedDict
 
-from course_titles import CUT_OFF_AT, TitleSources, abbreviates, full_titles, words
+from combine.course_titles import (
+    CUT_OFF_AT,
+    TitleSources,
+    abbreviates,
+    full_titles,
+    words,
+)
 from collectors.common_format import RAW_DIR, term_key
-from departments import (
+from combine.departments import (
     CATALOG_NAMES,
     NOT_IN_CATALOG,
     SHARED_UNITS,
@@ -40,17 +46,17 @@ from departments import (
     plain_name,
     written_out,
 )
-from match_people import (
+from combine.match_people import (
     Matcher,
     Matches,
     directory_people,
     faculty_people,
     write_unsure_report,
 )
-from matched_names import SAME_PROFESSOR
-from old_codes import KEPT, MOVED, RENAMED_SUBJECTS
-from professor_names import MatchKey, display_name, match_key
-from same_names import Collected, SameName, write_report
+from combine.matched_names import SAME_PROFESSOR
+from combine.old_codes import KEPT, MOVED, RENAMED_SUBJECTS
+from combine.professor_names import MatchKey, display_name, match_key
+from combine.same_names import Collected, SameName, write_report
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 PROFESSORS_FILE = DATA_DIR / "professors.json"
@@ -1013,7 +1019,7 @@ def print_summary(
     ]
     print(f"new course codes: {len(set(moved))} courses, {len(moved)} sections")
     unsettled = combiner.unsettled_codes()
-    print(f"{len(unsettled)} course codes to settle in pipeline/old_codes.py")
+    print(f"{len(unsettled)} course codes to settle in pipeline/combine/old_codes.py")
     for line in unsettled:
         print(f"  {line}")
 
@@ -1044,7 +1050,7 @@ def print_homes(professors: dict[str, dict[str, Any]], unknown: list[str]) -> No
         f"only a college: {with_college - with_department} | "
         f"neither: {len(professors) - with_college} | with a title: {with_titles}"
     )
-    print(f"{len(unknown)} department names to settle in pipeline/departments.py")
+    print(f"{len(unknown)} department names to settle in pipeline/combine/departments.py")
     for name in unknown:
         print(f"  {name}")
 

@@ -8,10 +8,10 @@ The names, departments and emails are real ones from those pages, except where a
 import pytest
 from bs4 import BeautifulSoup
 
-import match_people
+from combine import match_people
 from collectors import syllabus_emails
-from match_people import Matcher, directory_people, faculty_people, write_unsure_report
-from professor_names import directory_key, email_key, faculty_key, match_key
+from combine.match_people import Matcher, directory_people, faculty_people, write_unsure_report
+from combine.professor_names import directory_key, email_key, faculty_key, match_key
 
 COURSES = {
     "ACC 4163": "Department of Accounting",
