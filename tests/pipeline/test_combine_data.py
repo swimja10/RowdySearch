@@ -1,4 +1,4 @@
-"""Checks the parts of combine_data.py that choose titles, departments, who a section belongs to,
+"""Checks the files in combine/ that choose titles, departments, who a section belongs to,
 and a course's old codes.
 
     .venv/bin/python -m pytest tests/pipeline
@@ -11,14 +11,18 @@ from collections import Counter
 
 import pytest
 
-from combine_data import (
-    KEPT, MOVED, Combiner, catalog_places, check_courses_listed, former_codes, former_titles, get_colleges, get_courses,
-    get_moved_codes, homes_named, main_department, professor_home, professor_titles, split_cross_listed_title,
-    taught_numbers, unlisted_courses, with_catalog_titles, with_homes_and_titles, without_courses,
-)
-from combine.course_titles import abbreviates, full_titles
-from combine.match_people import Matches, Person
 from combine import same_names
+from combine.build_professors import Combiner, main_department, split_cross_listed_title, taught_numbers
+from combine.catalog_courses import (
+    check_courses_listed, get_colleges, get_courses, get_moved_codes, unlisted_courses, without_courses,
+)
+from combine.course_codes import former_codes, former_titles
+from combine.course_titles import abbreviates, full_titles, with_catalog_titles
+from combine.match_people import Matches, Person
+from combine.old_codes import KEPT, MOVED
+from combine.professor_homes import (
+    catalog_places, homes_named, professor_home, professor_titles, with_homes_and_titles,
+)
 from combine.same_names import find_same_names, write_report
 
 # ---------------------------------------------------------------- titles
@@ -159,7 +163,7 @@ def test_an_ungraded_section_goes_to_whoever_teaches_that_course():
 
 
 def test_a_professor_with_two_names_is_one_professor(monkeypatch):
-    monkeypatch.setattr("combine_data.SAME_PROFESSOR", {"Krishnamurthy Raman": ["K. K. Raman", "K.K. Raman"]})
+    monkeypatch.setattr("combine.build_professors.SAME_PROFESSOR", {"Krishnamurthy Raman": ["K. K. Raman", "K.K. Raman"]})
     combiner = Combiner()
     combiner.add_grades({"Raman, Krishnamurthy": {"courses": {
         "ACC 5943": {"title": "Financial Statement Analysis", "sections": [section("Fall 2025", "001", "Accounting")]},

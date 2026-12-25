@@ -11,6 +11,9 @@ of some other course's "Calculus II".
 
 import re
 from collections import Counter
+from typing import Any
+
+from combine.schemas import CatalogCourse
 
 # Titles are cut off here in the grade spreadsheets and on Bluebook. A trailing space is trimmed,
 # so a cut-off title is 29 or 30 characters long.
@@ -143,3 +146,37 @@ def full_titles(titles: dict[str, TitleSources]) -> dict[str, str]:
             seen.add(current)
 
     return {title: fullest(title) for title in titles}
+
+
+def section_title(title: str, catalog_title: str) -> str:
+    """The catalog's title, when a section's title is a short form of it: "Sustainable Land Use Mgmt".
+    Any other title stays, because it can be the topic of a topics course."""
+    cut_off = len(title.strip()) in (CUT_OFF_AT - 1, CUT_OFF_AT)
+    if words(title) == words(catalog_title) or abbreviates(
+        title, catalog_title, cut_off
+    ):
+        return catalog_title
+    return title
+
+
+def with_catalog_titles(
+    professors: dict[str, dict[str, Any]], courses: dict[str, CatalogCourse]
+) -> tuple[dict[str, dict[str, Any]], int]:
+    """The professors with no courseName on their courses, and the catalog's titles on their
+    sections. Also returns how many section titles changed."""
+    output = {}
+    changed = 0
+    for name, professor in professors.items():
+        new_courses = {}
+        for code, course in professor["courses"].items():
+            semesters = {}
+            for term, sections in course["semesters"].items():
+                semesters[term] = []
+                for section in sections:
+                    title = section_title(section["title"], courses[code]["title"])
+                    changed += title != section["title"]
+                    # A copy, because professors.json has the same section.
+                    semesters[term].append({**section, "title": title})
+            new_courses[code] = {"semesters": semesters}
+        output[name] = {**professor, "courses": new_courses}
+    return output, changed

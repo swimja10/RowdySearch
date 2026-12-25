@@ -24,6 +24,7 @@ from collectors.common_format import term_key
 from combine.departments import is_department, written_out
 from combine.matched_names import CHECKED_NAMES
 from combine.professor_names import MatchKey, display_name, match_key, middle_names
+from combine.schemas import Collected
 
 # Sections here don't say what a professor's own field is, so they don't count as a second college.
 SHARED_COLLEGES = {
@@ -54,10 +55,6 @@ REPORT_INTRODUCTION = [
     "If it's one person, add the name to `CHECKED_NAMES` in `pipeline/combine/matched_names.py`.",
     "",
 ]
-
-# What one collector saved. The grade and Bluebook files are keyed by professor name;
-# Simple Syllabus and Rate My Professors by their own ids, with the name inside.
-Collected = dict[str, Any]
 
 
 class CollegeSections(TypedDict):

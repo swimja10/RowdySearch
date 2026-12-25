@@ -1,4 +1,4 @@
-"""Course codes UTSA changed that a person has to settle. combine_data.py reads these lists.
+"""Course codes UTSA changed that a person has to settle. course_codes.py reads these lists.
 
 Most old codes settle themselves: the new course's catalog description says "Formerly BIO 1033".
 Every run of combine_data.py prints the codes that can't be settled that way. Add each one to

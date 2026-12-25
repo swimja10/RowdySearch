@@ -1,5 +1,5 @@
 """Who is who when a professor's name isn't enough, settled by hand. match_people.py reads these lists,
-combine_data.py reads the first one, and same_names.py reads the last one.
+build_professors.py reads the first one, and same_names.py reads the last one.
 
 Every run of combine_data.py writes the names it isn't sure about to data/unsure_matches.md.
 Add each one to a list here, and run it again.
