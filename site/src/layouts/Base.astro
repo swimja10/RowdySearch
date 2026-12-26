@@ -1,19 +1,46 @@
 ---
+// The shell around every page: the <head>, the header, the page's own content, and the footer.
+//
+// How an .astro file works: the code between the two --- lines runs while the site is being built,
+// not in the visitor's browser. The HTML under it is the template, and {curly braces} put a value
+// into it. Astro.props is what was passed in, like a React component's props, and the type named
+// Props says what may be passed. Astro drops a line break that's next to a tag, so {" "} writes
+// the space that would be lost. A <style> applies only to its own file's HTML. Every file in
+// src/pages/ becomes a page: about.astro is /about/.
+//
+// To add a page: make src/pages/<name>.astro with its content inside <Base>, then add its address
+// to PAGES in data/sitemap.ts, the list of every page for search engines (the build's check fails
+// without it). For a link to it on every page, add it to HEADER_LINKS or FOOTER_LINKS in
+// data/site.ts. A page of plain writing puts class="prose" around its text, which styles the
+// headings, lists, links and tables inside (styles/global.css).
+//
+// The project's words (course, class, offering, section) are explained at the top of the
+// extension's src/utils/gradeData.ts.
 import "../styles/global.css";
+import fontFile from "../fonts/hanken-grotesk.woff2?url";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
-import { PREVIEW_IMAGE, PREVIEW_IMAGE_SAYS, SITE_NAME, SITE_URL } from "../data/site.ts";
+import {
+  PREVIEW_IMAGE,
+  PREVIEW_IMAGE_DESCRIPTION,
+  PREVIEW_IMAGE_HEIGHT,
+  PREVIEW_IMAGE_WIDTH,
+  SITE_NAME,
+  SITE_URL,
+} from "../data/site.ts";
 
 type Props = {
   title: string; // what the page is, without the site's name
   description: string; // one or two sentences, shown under the title in search results
   isHome?: boolean; // the home page has its own big search box, so the header leaves its one out
-  isWide?: boolean; // Analytical Mode's charts and table use the whole width of a big screen
+  isWide?: boolean; // up to 1600px wide, not 1152px, for Analytical Mode's charts and table
   isHidden?: boolean; // search engines leave the page out (the "page not found" page)
 };
 
 const { title, description, isHome = false, isWide = false, isHidden = false } = Astro.props;
 const fullTitle = isHome ? title : `${title} | ${SITE_NAME}`;
+// The address search engines should list for this page (rel="canonical" below). "/about/" joined
+// to SITE_URL is "https://rowdysearch.com/about/", even when the site is running on localhost.
 const address = new URL(Astro.url.pathname, SITE_URL).href;
 ---
 
@@ -29,27 +56,42 @@ const address = new URL(Astro.url.pathname, SITE_URL).href;
     <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png" />
     <link rel="apple-touch-icon" href="/icons/icon-128.png" />
-    <meta name="theme-color" content="#18181b" />
-    {/* Marks the page as having JavaScript before anything is drawn. The styles use it to show long lists a page at a time. */}
-    <script is:inline>document.documentElement.classList.add("js");</script>
+    {/* Starts the font downloading with the page, not after the stylesheet asks for it. */}
+    <link rel="preload" href={fontFile} as="font" type="font/woff2" crossorigin />
+    {/* A phone's browser colors its own bar with this: zinc-900 in styles/global.css, the page's
+        background. */}
+    <meta name="theme-color" content="#111110" />
+    {/* Marks the page as having JavaScript before anything is drawn. Paging long lists counts on
+        it (components/Pager.astro). is:inline puts the script in the page exactly as it's written
+        here. */}
+    <script is:inline>
+      document.documentElement.classList.add("js");
+    </script>
 
+    {/* Open Graph tags: what chat apps and social sites show when someone pastes a link to the
+        page. twitter:card asks X for the layout with the big picture. */}
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={address} />
     <meta property="og:locale" content="en_US" />
-    {/* The picture and the big-picture layout for links sent in GroupMe, Discord, iMessage, and X. */}
     <meta property="og:image" content={PREVIEW_IMAGE} />
     <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={PREVIEW_IMAGE_SAYS} />
+    <meta property="og:image:width" content={PREVIEW_IMAGE_WIDTH} />
+    <meta property="og:image:height" content={PREVIEW_IMAGE_HEIGHT} />
+    <meta property="og:image:alt" content={PREVIEW_IMAGE_DESCRIPTION} />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body class="flex min-h-screen flex-col bg-zinc-900">
     <Header showSearch={!isHome} />
-    <main class:list={["mx-auto w-full flex-1 px-4 py-8 sm:py-10", isWide ? "max-w-[100rem]" : "max-w-6xl"]}>
+    {/* class:list joins its pieces into one class and leaves out any that are false. <slot /> is
+        where the page's own content goes, like children in React. */}
+    <main
+      class:list={[
+        "mx-auto w-full flex-1 px-4 py-8 sm:py-10",
+        isWide ? "max-w-[100rem]" : "max-w-6xl",
+      ]}>
       <slot />
     </main>
     <Footer />

@@ -6,29 +6,52 @@ import { CONTACT_EMAIL, DISCLAIMER, SITE_NAME, SITE_URL } from "../data/site.ts"
 
 const { totals } = loadData();
 const firstSemester = totals.gradedSemesters[0];
-const lastSemester = totals.gradedSemesters.at(-1);
-const number = (value: number) => value.toLocaleString("en-US");
-
-// What the grade data is, for search engines that list data sets. "Fall 2022" -> "2022".
+// The "!" tells TypeScript there is always a last semester. yearOf() below needs to be sure of it.
+const lastSemester = totals.gradedSemesters.at(-1)!;
+const gradedSemesterCount = totals.gradedSemesters.length;
+// 19854 -> "19,854"
+const withCommas = (value: number) => value.toLocaleString("en-US");
+// "Fall 2022" -> "2022"
 const yearOf = (semester: string) => semester.split(" ").at(-1)!;
+
+// What the grade data is, for search engines that list data sets (components/Markup.astro writes
+// it into the page). The names are schema.org/Dataset's. Check a change at validator.schema.org.
 const dataSet = {
   "@type": "Dataset",
   name: "UTSA grade distributions by professor and course",
   description:
     `The number of students who got each letter grade in every section at the University of Texas at San Antonio (UTSA), ` +
-    `from ${firstSemester} to ${lastSemester}: ${number(totals.gradedSections)} sections with grades, ` +
-    `${number(totals.professors)} professors, and ${number(totals.courses)} courses. They are UTSA's official records, ` +
+    `from ${firstSemester} to ${lastSemester}: ${withCommas(totals.gradedSections)} sections with grades, ` +
+    `${withCommas(totals.professors)} professors, and ${withCommas(totals.courses)} courses. They are UTSA's official records, ` +
     `obtained through requests under the Texas Public Information Act, and are shown with Bluebook course evaluations, ` +
     `Rate My Professors ratings, and links to syllabi.`,
   url: `${SITE_URL}/data/`,
-  keywords: ["UTSA", "grade distributions", "professors", "courses", "median grade", "withdrawal rate", "Bluebook"],
+  keywords: [
+    "UTSA",
+    "grade distributions",
+    "professors",
+    "courses",
+    "median grade",
+    "withdrawal rate",
+    "Bluebook",
+  ],
   isAccessibleForFree: true,
   inLanguage: "en-US",
-  temporalCoverage: `${yearOf(firstSemester)}/${yearOf(lastSemester!)}`,
+  // "2022/2026", the way schema.org writes a range of years.
+  temporalCoverage: `${yearOf(firstSemester)}/${yearOf(lastSemester)}`,
   spatialCoverage: "The University of Texas at San Antonio",
-  variableMeasured: ["Students per letter grade", "Median grade", "Withdrawal rate", "Grade point average"],
+  variableMeasured: [
+    "Students per letter grade",
+    "Median grade",
+    "Withdrawal rate",
+    "Grade point average",
+  ],
   creator: { "@type": "Organization", name: SITE_NAME, url: `${SITE_URL}/` },
-  sourceOrganization: { "@type": "CollegeOrUniversity", name: "The University of Texas at San Antonio", url: "https://www.utsa.edu/" },
+  sourceOrganization: {
+    "@type": "CollegeOrUniversity",
+    name: "The University of Texas at San Antonio",
+    url: "https://www.utsa.edu/",
+  },
 };
 ---
 
@@ -40,15 +63,20 @@ const dataSet = {
     <Markup data={dataSet} />
 
     <p>
-      RowdySearch combines four sources. The grade distributions are UTSA's own records. They are
-      not scraped, estimated, or reported by students.
+      RowdySearch combines four sources. The grade distributions are UTSA's own records, which the
+      university sent us after a public records request. None of the grade data was scraped. The
+      other three, the evaluations, ratings, and syllabus links, are collected from the websites
+      listed below.
     </p>
 
     <h2>The four sources</h2>
     <div class="overflow-x-auto">
       <table>
         <thead>
-          <tr><th>What</th><th>Where it comes from</th></tr>
+          <tr>
+            <th>What</th>
+            <th>Where it comes from</th>
+          </tr>
         </thead>
         <tbody>
           <tr>
@@ -62,22 +90,28 @@ const dataSet = {
           <tr>
             <td>Bluebook evaluations</td>
             <td>
-              <a href="https://bluebook.utsa.edu/" target="_blank" rel="noreferrer">Bluebook</a>, where
-              UTSA publishes its end-of-semester course evaluations.
+              <a href="https://bluebook.utsa.edu/" target="_blank" rel="noreferrer">
+                Bluebook
+              </a>
+              , where UTSA publishes its end-of-semester course evaluations.
             </td>
           </tr>
           <tr>
             <td>Ratings and reviews</td>
             <td>
-              <a href="https://www.ratemyprofessors.com/" target="_blank" rel="noreferrer">Rate My Professors</a>.
-              Every professor's page links to their full profile there.
+              <a href="https://www.ratemyprofessors.com/" target="_blank" rel="noreferrer">
+                Rate My Professors
+              </a>
+              . Every professor's page links to their full profile there.
             </td>
           </tr>
           <tr>
             <td>Syllabi</td>
             <td>
-              <a href="https://utsa.simplesyllabus.com/" target="_blank" rel="noreferrer">Simple Syllabus</a>.
-              RowdySearch links to each syllabus and does not copy it.
+              <a href="https://utsa.simplesyllabus.com/" target="_blank" rel="noreferrer">
+                Simple Syllabus
+              </a>
+              . RowdySearch links to each syllabus and does not copy it.
             </td>
           </tr>
         </tbody>
@@ -86,15 +120,20 @@ const dataSet = {
 
     <h2>What it covers</h2>
     <ul>
-      <li>{number(totals.professors)} professors and {number(totals.courses)} courses.</li>
-      <li>{number(totals.sections)} sections, {number(totals.gradedSections)} of them with grades.</li>
-      <li>{number(totals.gradesCounted)} grades in all.</li>
-      <li>Grades for {totals.gradedSemesters.length} semesters, {firstSemester} through {lastSemester}.</li>
+      <li>
+        {withCommas(totals.professors)} professors and {withCommas(totals.courses)} courses.
+      </li>
+      <li>
+        {withCommas(totals.sections)} sections, {withCommas(totals.gradedSections)} of them with
+        grades.
+      </li>
+      <li>{withCommas(totals.gradesCounted)} grades in all.</li>
+      <li>
+        Grades for {gradedSemesterCount} semesters, {firstSemester} through {lastSemester}.
+      </li>
       <li>Syllabi and evaluations through {totals.newestSemester}.</li>
     </ul>
-    <p>
-      New grades are added after each semester ends, once UTSA answers a new records request.
-    </p>
+    <p>New grades are added after each semester ends, once UTSA answers a new records request.</p>
 
     <h2>How the numbers are worked out</h2>
     <ul>
@@ -124,7 +163,10 @@ const dataSet = {
     <p>
       Yes. Grade distributions are public information in Texas. UTSA released them in response to a
       request under the Texas Public Information Act, and anyone can file the same request through{" "}
-      <a href="https://www.utsa.edu/openrecords/" target="_blank" rel="noreferrer">UTSA's open records office</a>.
+      <a href="https://www.utsa.edu/openrecords/" target="_blank" rel="noreferrer">
+        UTSA's open records office
+      </a>
+      .
     </p>
 
     <h3>Does this comply with FERPA?</h3>
@@ -140,9 +182,9 @@ const dataSet = {
 
     <h3>Something about a professor is wrong. How do I get it fixed?</h3>
     <p>
-      Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> with the page's address and what is
-      wrong. Grades and evaluations come straight from UTSA's records, so an error there may need to
-      be corrected with the university as well.
+      Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> with the page's address and what
+      is wrong. Grades and evaluations come straight from UTSA's records, so an error there may need
+      to be corrected with the university as well.
     </p>
 
     <h3>Is RowdySearch part of UTSA?</h3>

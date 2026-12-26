@@ -1,4 +1,5 @@
 ---
+import GradeComparison from "../components/GradeComparison.astro";
 import InstallButtons from "../components/InstallButtons.astro";
 import Markup from "../components/Markup.astro";
 import SearchBox from "../components/SearchBox.astro";
@@ -6,23 +7,40 @@ import ShareCard from "../components/ShareCard.astro";
 import Base from "../layouts/Base.astro";
 import { classUrl, courseUrl, professorUrl, subjectUrl } from "../data/addresses.ts";
 import { loadData } from "../data/professors.ts";
-import { CHROME_LINK, CONTACT_EMAIL, CREATOR, FIREFOX_LINK, SITE_NAME, SITE_URL } from "../data/site.ts";
+import {
+  CHROME_LINK,
+  CONTACT_EMAIL,
+  CREATOR,
+  FIREFOX_LINK,
+  OTHER_NAME,
+  PROFILES,
+  SITE_NAME,
+  SITE_URL,
+} from "../data/site.ts";
 
 const { totals } = loadData();
 const firstSemester = totals.gradedSemesters[0];
 const lastSemester = totals.gradedSemesters.at(-1);
 
-const counts = [
-  { label: "Professors", value: totals.professors },
-  { label: "Courses", value: totals.courses },
-  { label: "Sections", value: totals.sections },
-  { label: "Semesters of grades", value: totals.gradedSemesters.length },
-];
+// The course in the home page's chart: Introduction to American Politics. It counts toward the
+// government requirement every student has, and enough professors teach it to show how far apart
+// they can be.
+const CHART_COURSE = "POL 1013";
+
+const count = (value: number) => value.toLocaleString("en-US");
+const linkStyle = "text-orange-400 hover:text-orange-300 hover:underline";
 
 const DESCRIPTION =
   "Look up any UTSA professor or course: official grade distributions, Bluebook evaluations, Rate My Professors ratings, and syllabi. Free, with no account.";
 
-// What the site is and who makes it, for search engines and AI assistants.
+// The extension's Chrome Web Store page, without the "?utm_source=..." the store's Share button
+// adds.
+const chromeStorePage = CHROME_LINK.split("?")[0];
+
+// What the site is and who makes it, for search engines and AI assistants (components/Markup.astro
+// writes it into the page). The names are schema.org's: "@graph" is a list of things, an "@id" is
+// a label we make up so the WebSite can name the Organization as its publisher, and sameAs is our
+// pages on other sites. Check a change at validator.schema.org.
 const whoWeAre = {
   "@graph": [
     {
@@ -30,6 +48,7 @@ const whoWeAre = {
       "@id": `${SITE_URL}/#website`,
       url: `${SITE_URL}/`,
       name: SITE_NAME,
+      alternateName: OTHER_NAME,
       description: DESCRIPTION,
       inLanguage: "en-US",
       publisher: { "@id": `${SITE_URL}/#organization` },
@@ -38,21 +57,22 @@ const whoWeAre = {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
       name: SITE_NAME,
+      alternateName: OTHER_NAME,
       url: `${SITE_URL}/`,
       logo: `${SITE_URL}/icons/icon-128.png`,
       email: CONTACT_EMAIL,
       founder: { "@type": "Person", name: CREATOR },
-      sameAs: [CHROME_LINK.split("?")[0], FIREFOX_LINK],
+      sameAs: [chromeStorePage, FIREFOX_LINK, ...PROFILES],
     },
   ],
 };
 
 // What each example search opens, so they work as links before you've typed anything.
 const examples = [
-  { text: "Sean Beatty", href: professorUrl("Sean Beatty") },
-  { text: "Beatty MAT 1213", href: classUrl("Sean Beatty", "MAT 1213") },
+  { text: "John Heaps", href: professorUrl("John Heaps") },
+  { text: "Heaps CS 2123", href: classUrl("John Heaps", "CS 2123") },
   { text: "CS 2123", href: courseUrl("CS 2123") },
-  { text: "MAT", href: subjectUrl("MAT") },
+  { text: "CS", href: subjectUrl("CS") },
 ];
 ---
 
@@ -61,48 +81,78 @@ const examples = [
   title="RowdySearch: UTSA grade distributions, Bluebook, and professor ratings"
   description={DESCRIPTION}>
   <Markup data={whoWeAre} />
-  <div class="mx-auto flex max-w-3xl flex-col gap-10">
-    <section class="flex flex-col gap-5 pt-4 text-center sm:pt-10">
-      <h1 class="text-3xl font-bold sm:text-5xl">Pick the right UTSA professor</h1>
-      <p class="text-lg text-zinc-300">
-        Grade data, Bluebook, Rate My Professors, and syllabi for every UTSA professor, in one search.
+  <div class="flex flex-col gap-20 sm:gap-24">
+    <section class="flex flex-col gap-5 pt-4 sm:pt-10">
+      <h1 class="text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance sm:text-6xl lg:text-7xl">
+        Pick the right UTSA professor
+      </h1>
+      <p class="max-w-3xl text-lg text-pretty text-zinc-300">
+        Grade data, Bluebook, Rate My Professors, and syllabi for every UTSA professor, in one
+        search.
       </p>
-      <SearchBox size="large" autofocus />
-      <p class="text-sm text-zinc-500">
-        Try {examples.map((example, number) => (
-          <>{number > 0 && ", "}<a href={example.href} class="text-orange-400 hover:text-orange-300 hover:underline">{example.text}</a></>
-        ))}
-      </p>
-      <p class="text-sm text-zinc-500">
-        Or browse <a href="/subjects/" class="text-orange-400 hover:text-orange-300 hover:underline">every subject</a>{" "}
-        and <a href="/professors/" class="text-orange-400 hover:text-orange-300 hover:underline">every professor</a>.
-      </p>
-    </section>
-
-    <section aria-label="What's in RowdySearch" class="flex flex-col gap-3">
-      <dl class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {counts.map((count) => (
-          <div class="flex flex-col-reverse rounded-xl bg-zinc-800 p-3">
-            <dt class="text-xs text-zinc-400">{count.label}</dt>
-            <dd class="text-2xl font-semibold">{count.value.toLocaleString("en-US")}</dd>
-          </div>
-        ))}
-      </dl>
-      <p class="text-sm text-zinc-400">
-        The grades are UTSA's own records for {firstSemester} through {lastSemester}, obtained through a
-        public records request. <a href="/data/" class="text-orange-400 hover:text-orange-300 hover:underline">Where the data comes from</a>
-      </p>
-    </section>
-
-    <section class="flex flex-col gap-3 rounded-xl bg-zinc-800 p-4">
-      <div class="flex flex-col">
-        <h2 class="font-semibold">Use it while you register</h2>
-        <p class="text-sm text-zinc-400">
-          The free extension adds a Search button to every class in Schedule Planner and in UTSA's
-          registration pages. <a href="/extension/" class="text-orange-400 hover:text-orange-300 hover:underline">See what it does</a>
-        </p>
+      <div class="mt-2 max-w-3xl">
+        <SearchBox size="large" autofocus />
       </div>
-      <InstallButtons />
+      <p class="max-w-3xl leading-relaxed text-zinc-400">
+        Try{" "}
+        {examples.map((example, index) => (
+          <>
+            {index > 0 && ", "}
+            <a href={example.href} class={linkStyle}>
+              {example.text}
+            </a>
+          </>
+        ))}
+        . Or browse{" "}
+        <a href="/subjects/" class={linkStyle}>
+          every subject
+        </a>{" "}
+        and{" "}
+        <a href="/professors/" class={linkStyle}>
+          every professor
+        </a>
+        .
+      </p>
+    </section>
+
+    <div class="flex flex-col gap-16">
+      <p class="max-w-3xl text-xl leading-relaxed text-pretty text-zinc-300">
+        RowdySearch covers {count(totals.professors)} professors, {count(totals.courses)} courses
+        and {count(totals.sections)} sections, with {totals.gradedSemesters.length} semesters of
+        grades. The grades are UTSA's own records for {firstSemester} through {lastSemester},
+        obtained through a public records request.{" "}
+        <a href="/data/" class={linkStyle}>
+          Where the data comes from
+        </a>
+      </p>
+
+      <GradeComparison courseCode={CHART_COURSE} />
+    </div>
+
+    <section class="grid items-center gap-x-16 gap-y-8 lg:grid-cols-[1fr_1.4fr]">
+      <div class="flex flex-col gap-5">
+        <div class="flex flex-col gap-2">
+          <h2 class="text-2xl font-semibold tracking-tight">Use it while you register</h2>
+          <p class="text-pretty text-zinc-300">
+            The free extension adds a Search button to every class in Schedule Planner and in UTSA's
+            registration pages.{" "}
+            <a href="/extension/" class={linkStyle}>
+              See what it does
+            </a>
+          </p>
+        </div>
+        <InstallButtons />
+      </div>
+      {/* The right side of the screenshot: the Search buttons and the sidebar they open. */}
+      <img
+        src="/extension/planner-open.webp"
+        alt="Schedule Planner with a Search button beside each class, and the RowdySearch sidebar open on John Heaps's CS 2123, showing its median grade, ratings and grades."
+        width="1914"
+        height="940"
+        loading="lazy"
+        decoding="async"
+        class="aspect-4/3 w-full rounded-lg object-cover object-right ring-1 ring-zinc-700"
+      />
     </section>
 
     <ShareCard />

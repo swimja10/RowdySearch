@@ -1,4 +1,5 @@
-import { buildSearchIndex, search } from "../../../src/searcher.ts";
+import type { ComparedItem } from "../../../src/page.ts";
+import { buildSearchIndex, search, type Match } from "../../../src/searcher.ts";
 import { findCourse } from "../../../src/utils/courses.ts";
 import { pageForSearch, withPageFirst } from "../../../src/utils/pageForSearch.ts";
 import { expandSlimIndex, type SlimIndex } from "./slimIndex.ts";
@@ -9,12 +10,12 @@ import { classPath, coursePath, professorPath } from "./urls.ts";
 // (worker.ts), or on the page itself where a browser can't start one.
 
 // How many results are drawn. The rest are counted, not shown.
-export const MAX_RESULTS = 20;
+const MAX_RESULTS = 20;
 // Searches kept ready to answer again without searching, for when you backspace.
 const REMEMBERED_SEARCHES = 60;
 
 // One professor's class in the results.
-export type SearchResult = {
+type SearchResult = {
   professor: string;
   code: string;
   title: string;
@@ -23,10 +24,9 @@ export type SearchResult = {
 };
 
 // Where pressing Enter goes.
-export type SearchTarget = {
-  kind: "professor" | "class" | "course";
+type SearchTarget = {
   label: string; // "Sean Beatty", or "MAT 1213 · Calculus I"
-  detail: string; // "Professor · 6 classes"
+  detail: string; // "Professor · Mathematics · 6 classes"
   url: string;
 };
 
@@ -44,10 +44,12 @@ export type Engine = {
 
 export function createEngine(slim: SlimIndex): Engine {
   const { professors, slugs } = expandSlimIndex(slim);
-  const index = buildSearchIndex(professors);
+  // The extension's lookup tables, built in memory. Not the slim index.
+  const searchIndex = buildSearchIndex(professors);
   const remembered = new Map<string, SearchResponse>();
 
-  // For a course's line in the results: how many professors have taught it, and what they call it.
+  // "MAT 1213" -> what each professor who has taught it calls it. There is one title for each
+  // professor, so the list's length is how many professors have taught the course.
   const titlesPerCourse = new Map<string, string[]>();
   for (const professor of Object.values(professors)) {
     for (const course of professor.courses) {
@@ -59,62 +61,84 @@ export function createEngine(slim: SlimIndex): Engine {
   // "MAT 1213 · Calculus I" when most of its professors call it that. A topics course, where each
   // professor has their own title, is only its code.
   function courseLabel(code: string): string {
+    // "?? []": an empty list when the map doesn't have the code.
     const titles = titlesPerCourse.get(code) ?? [];
-    const uses = new Map<string, number>();
-    for (const title of titles) uses.set(title, (uses.get(title) ?? 0) + 1);
-    const [mostUsed, times] = [...uses].sort(([, first], [, second]) => second - first)[0] ?? ["", 0];
-    return times * 2 > titles.length ? `${code} · ${mostUsed}` : code;
+    const timesUsed = new Map<string, number>();
+    for (const title of titles) timesUsed.set(title, (timesUsed.get(title) ?? 0) + 1);
+
+    let mostUsedTitle = "";
+    let mostUses = 0;
+    for (const [title, uses] of timesUsed) {
+      if (uses > mostUses) {
+        mostUsedTitle = title;
+        mostUses = uses;
+      }
+    }
+
+    const isUsedByMost = mostUses > titles.length / 2;
+    return isUsedByMost ? `${code} · ${mostUsedTitle}` : code;
   }
 
-  // "1 class", "6 classes"
-  const count = (number: number, one: string, many = `${one}s`) => `${number.toLocaleString("en-US")} ${number === 1 ? one : many}`;
+  // count(1, "class", "classes") -> "1 class". count(6, "professor") -> "6 professors".
+  function count(number: number, one: string, many = `${one}s`): string {
+    const word = number === 1 ? one : many;
+    return `${number.toLocaleString("en-US")} ${word}`;
+  }
 
-  function targetFor(page: NonNullable<ReturnType<typeof pageForSearch>>): SearchTarget {
-    if (page.type === "professor") {
-      const professor = professors[page.professorName];
+  // `enterPage` is the page Enter opens, as pageForSearch() gives it:
+  // { type: "professor", professorName: "Sean Beatty" }, or a class or a course (see src/page.ts).
+  // Each "!" tells TypeScript a value is there. It is: pages and matches come from these
+  // professors.
+  function targetFor(enterPage: ComparedItem): SearchTarget {
+    if (enterPage.type === "professor") {
+      const professor = professors[enterPage.professorName];
+      const classes = count(professor.courses.length, "class", "classes");
       return {
-        kind: "professor",
         label: professor.name,
-        detail: `Professor · ${count(professor.courses.length, "class", "classes")}`,
+        // A few professors have no department. Theirs is "Professor · 6 classes".
+        detail: ["Professor", professor.department, classes].filter(Boolean).join(" · "),
         url: professorPath(slugs.get(professor.name)!),
       };
     }
-    if (page.type === "class") {
-      const course = findCourse(professors[page.professorName], page.courseCode)!;
+    if (enterPage.type === "class") {
+      const course = findCourse(professors[enterPage.professorName], enterPage.courseCode)!;
       return {
-        kind: "class",
         label: `${course.code} · ${course.title}`,
-        detail: `with ${page.professorName}`,
-        url: classPath(slugs.get(page.professorName)!, course.code),
+        detail: `with ${enterPage.professorName}`,
+        url: classPath(slugs.get(enterPage.professorName)!, course.code),
       };
     }
+    const professorCount = titlesPerCourse.get(enterPage.courseCode)?.length ?? 0;
     return {
-      kind: "course",
-      label: courseLabel(page.courseCode),
-      detail: `Course · ${count(titlesPerCourse.get(page.courseCode)?.length ?? 0, "professor")}`,
-      url: coursePath(page.courseCode),
+      label: courseLabel(enterPage.courseCode),
+      detail: `Course · ${count(professorCount, "professor")}`,
+      url: coursePath(enterPage.courseCode),
+    };
+  }
+
+  // `match` is one professor's class the search found:
+  // { professor: "Sean Beatty", course: "MAT 1213", score }.
+  function resultFor(match: Match): SearchResult {
+    const course = findCourse(professors[match.professor], match.course)!;
+    return {
+      professor: match.professor,
+      code: course.code,
+      title: course.title,
+      lastTaught: course.offerings[0].semester, // offerings are newest first
+      url: classPath(slugs.get(match.professor)!, course.code),
     };
   }
 
   function run(query: string): SearchResponse {
     const started = performance.now();
-    const matches = search(index, query);
-    const page = pageForSearch(query, matches, professors);
-    const best = withPageFirst(matches, page).slice(0, MAX_RESULTS);
+    const matches = search(searchIndex, query); // every class that matched, best first
+    const enterPage = pageForSearch(query, matches, professors); // null when nothing matched
+    const bestMatches = withPageFirst(matches, enterPage).slice(0, MAX_RESULTS);
 
     return {
       query,
-      target: page === null ? null : targetFor(page),
-      results: best.map((match) => {
-        const course = findCourse(professors[match.professor], match.course)!;
-        return {
-          professor: match.professor,
-          code: course.code,
-          title: course.title,
-          lastTaught: course.offerings[0].semester,
-          url: classPath(slugs.get(match.professor)!, course.code),
-        };
-      }),
+      target: enterPage === null ? null : targetFor(enterPage),
+      results: bestMatches.map(resultFor),
       total: matches.length,
       milliseconds: performance.now() - started,
     };
@@ -127,7 +151,11 @@ export function createEngine(slim: SlimIndex): Engine {
 
       const response = run(query);
       remembered.set(query, response);
-      if (remembered.size > REMEMBERED_SEARCHES) remembered.delete(remembered.keys().next().value!);
+      if (remembered.size > REMEMBERED_SEARCHES) {
+        // A Map lists its keys in the order they were added, so the first key is the oldest search.
+        const oldestQuery = remembered.keys().next().value!;
+        remembered.delete(oldestQuery);
+      }
       return response;
     },
   };

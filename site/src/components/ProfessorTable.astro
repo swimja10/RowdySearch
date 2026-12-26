@@ -3,9 +3,9 @@ import { classUrl, professorUrl } from "../data/addresses.ts";
 import { ratesOf, type CourseEntry } from "../data/catalog.ts";
 import { classKey, loadData } from "../data/professors.ts";
 import {
-  bluebookOf,
+  averageBluebook,
   formatGpa,
-  formatShare,
+  formatStudentPercent,
   gradePosition,
   gradesOf,
   medianGrade,
@@ -20,48 +20,89 @@ type Props = {
 const { course } = Astro.props;
 const { sectionCounts } = loadData();
 
-const rating = (value: number | null) => (value === null ? "—" : roundHalfUp(value, 1).toFixed(1));
+const formatRating = (value: number | null) => {
+  if (value === null) return "—";
+  return roundHalfUp(value, 1).toFixed(1);
+};
 
-// One row per professor, most recent first. `sort` is the number a column sorts by when its
-// heading is clicked. A professor with no number for a column always sorts to the bottom.
-const rows = course.teachers.map(({ professor, course: theirs }) => {
-  const grades = gradesOf(theirs.offerings);
+// The headings after "Professor". Every row's `cells` below are in this same order.
+const columns = [
+  "Median",
+  "GPA",
+  "A's",
+  "D's and F's",
+  "Withdrew",
+  "Bluebook",
+  "RMP",
+  "Sections",
+  "Last taught",
+];
+
+// One row per professor, most recent first (course.teachers already comes in that order).
+// Each cell has the `text` it shows and the number its column is `sort`ed by, or null when the
+// professor has none. The median sorts by gradePosition (F is 1 and A+ is 13) and the last
+// semester by semesterRank ("Fall 2025" is 20253), so better and later are both bigger numbers.
+// (Offering, section and the project's other words: the top of src/utils/gradeData.ts.)
+const rows = course.teachers.map((teacher) => {
+  const professor = teacher.professor;
+  // This professor's own record of the course: the semesters they taught it, and their title
+  // for it.
+  const theirCourse = teacher.course;
+  const grades = gradesOf(theirCourse.offerings);
   const rates = ratesOf(grades);
   const median = medianGrade(grades);
-  const bluebook = bluebookOf(theirs.offerings).instructor;
-  const lastTaught = theirs.offerings[0].semester;
+  const bluebook = averageBluebook(theirCourse.offerings).instructor;
+  const lastTaught = theirCourse.offerings[0].semester; // offerings are newest first
+  // Every class has a count, so the "!" tells TypeScript the lookup can't come back empty.
+  const sectionCount = sectionCounts.get(classKey(professor.name, course.code))!.sections;
 
   return {
     name: professor.name,
     // Their own title for the course, when it isn't the course's name: a topic, or an older name.
-    topic: theirs.title === course.name ? null : theirs.title,
+    topic: theirCourse.title === course.name ? null : theirCourse.title,
     cells: [
+      // in the order of `columns`
       { text: median ?? "—", sort: median === null ? null : gradePosition(median) },
       { text: formatGpa(rates.gpa), sort: rates.gpa },
-      { text: formatShare(rates.aPercent), sort: rates.aPercent },
-      { text: formatShare(rates.dAndFPercent), sort: rates.dAndFPercent },
-      { text: formatShare(rates.withdrewPercent), sort: rates.withdrewPercent },
-      { text: rating(bluebook), sort: bluebook },
-      { text: rating(professor.rmp.rating), sort: professor.rmp.rating },
-      { text: String(sectionCounts.get(classKey(professor.name, course.code))!.sections), sort: sectionCounts.get(classKey(professor.name, course.code))!.sections },
+      { text: formatStudentPercent(rates.aPercent), sort: rates.aPercent },
+      { text: formatStudentPercent(rates.dAndFPercent), sort: rates.dAndFPercent },
+      { text: formatStudentPercent(rates.withdrewPercent), sort: rates.withdrewPercent },
+      { text: formatRating(bluebook), sort: bluebook },
+      { text: formatRating(professor.rmp.rating), sort: professor.rmp.rating },
+      { text: String(sectionCount), sort: sectionCount },
       { text: lastTaught, sort: semesterRank(lastTaught) },
     ],
   };
 });
 
-const columns = ["Median", "GPA", "A's", "D's and F's", "Withdrew", "Bluebook", "RMP", "Sections", "Last taught"];
+// Notes on the script, kept here because it is sent to every visitor as written:
+// - cellIndex counts the Professor column too, and so does row.cells in the browser, so they
+//   line up.
+// - aria-sort tells screen readers the order. It is also how the next click knows which way to
+//   flip.
+// - The sort function's answer says which row goes first: below zero for `first`, above zero for
+//   `second`. A professor with no number goes last, whichever way the column is sorted.
+// - appendChild on a row that is already in the table moves it, so adding every row in turn puts
+//   them in their new order.
 ---
 
 {/* Every professor who has taught the course, side by side. It reads fine without JavaScript;
-    the script only adds sorting. On a phone it scrolls sideways, with the names staying put. */}
+    the script only adds sorting. On a phone it scrolls sideways, with the names staying put.
+
+    Clicking a column's heading sorts by it, highest first. Clicking again flips it. Each cell's
+    data-sort is its `sort` number from above, or "" when the professor has none. */}
 <div class="overflow-x-auto rounded-xl bg-zinc-800">
   <table class="w-full text-left text-sm tabular-nums" data-sortable>
     <thead>
       <tr class="text-xs text-zinc-400">
-        <th scope="col" class="sticky left-0 bg-zinc-800 px-3 py-2 font-medium">Professor</th>
+        <th scope="col" class="sticky left-0 bg-zinc-800 px-3 py-2 font-medium">
+          Professor
+        </th>
         {columns.map((column) => (
           <th scope="col" class="px-3 py-2 text-right font-medium whitespace-nowrap">
-            <button type="button" data-sort-button class="cursor-pointer hover:text-orange-300">{column}</button>
+            <button type="button" data-sort-button class="cursor-pointer hover:text-orange-300">
+              {column}
+            </button>
           </th>
         ))}
       </tr>
@@ -70,12 +111,22 @@ const columns = ["Median", "GPA", "A's", "D's and F's", "Withdrew", "Bluebook", 
       {rows.map((row) => (
         <tr class="border-t border-zinc-700">
           <th scope="row" class="sticky left-0 bg-zinc-800 px-3 py-2 font-normal">
-            <a href={classUrl(row.name, course.code)} class="font-medium text-orange-400 hover:text-orange-300 hover:underline">{row.name}</a>
+            <a
+              href={classUrl(row.name, course.code)}
+              class="font-medium text-orange-400 hover:text-orange-300 hover:underline">
+              {row.name}
+            </a>
             {row.topic !== null && <span class="block text-xs text-zinc-500">{row.topic}</span>}
-            <a href={professorUrl(row.name)} class="block text-xs text-zinc-500 hover:text-orange-300 hover:underline">All their classes</a>
+            <a
+              href={professorUrl(row.name)}
+              class="block text-xs text-zinc-500 hover:text-orange-300 hover:underline">
+              All their classes
+            </a>
           </th>
           {row.cells.map((cell) => (
-            <td class="px-3 py-2 text-right whitespace-nowrap" data-sort={cell.sort ?? ""}>{cell.text}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap" data-sort={cell.sort ?? ""}>
+              {cell.text}
+            </td>
           ))}
         </tr>
       ))}
@@ -84,27 +135,29 @@ const columns = ["Median", "GPA", "A's", "D's and F's", "Withdrew", "Bluebook", 
 </div>
 
 <script is:inline>
-  // Clicking a column's heading sorts by it, highest first. Clicking again flips it.
-  document.querySelectorAll("table[data-sortable]").forEach(function (table) {
-    var body = table.tBodies[0];
-    var buttons = table.querySelectorAll("[data-sort-button]");
+  document.querySelectorAll("table[data-sortable]").forEach((table) => {
+    const body = table.tBodies[0];
+    const buttons = table.querySelectorAll("[data-sort-button]");
 
-    buttons.forEach(function (button) {
-      button.addEventListener("click", function () {
-        var heading = button.parentElement;
-        var column = heading.cellIndex;
-        var highestFirst = heading.getAttribute("aria-sort") !== "descending";
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const heading = button.parentElement;
+        const column = heading.cellIndex;
+        const highestFirst = heading.getAttribute("aria-sort") !== "descending";
 
-        var rows = Array.prototype.slice.call(body.rows);
-        rows.sort(function (first, second) {
-          var a = first.cells[column].getAttribute("data-sort");
-          var b = second.cells[column].getAttribute("data-sort");
-          if (a === "" || b === "") return (a === "") - (b === ""); // no number: always last
-          return highestFirst ? b - a : a - b;
+        const rows = Array.from(body.rows);
+        rows.sort((first, second) => {
+          const firstValue = first.cells[column].getAttribute("data-sort");
+          const secondValue = second.cells[column].getAttribute("data-sort");
+          if (firstValue === "" && secondValue === "") return 0;
+          if (firstValue === "") return 1;
+          if (secondValue === "") return -1;
+          if (highestFirst) return Number(secondValue) - Number(firstValue);
+          return Number(firstValue) - Number(secondValue);
         });
-        rows.forEach(function (row) { body.appendChild(row); });
+        rows.forEach((row) => body.appendChild(row));
 
-        buttons.forEach(function (other) { other.parentElement.removeAttribute("aria-sort"); });
+        buttons.forEach((other) => other.parentElement.removeAttribute("aria-sort"));
         heading.setAttribute("aria-sort", highestFirst ? "descending" : "ascending");
       });
     });

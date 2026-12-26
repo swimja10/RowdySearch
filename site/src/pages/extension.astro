@@ -1,12 +1,12 @@
 ---
 import BeforeAfter from "../components/BeforeAfter.astro";
 import InstallButtons from "../components/InstallButtons.astro";
+import { formatCount } from "../data/shared.ts";
 import Base from "../layouts/Base.astro";
 
-// Looking one professor up by hand was timed at about a minute and a half, and that gets no grade
-// data, because there is nowhere to look it up. The extension's first click takes about a second,
-// since that click also loads its data. Later clicks take milliseconds, so this is RowdySearch at
-// its slowest.
+// Looking one professor up by hand was timed at about a minute and a half, and gets no grade data.
+// RowdySearch is timed at its slowest: the first click, which also loads the data, takes about a
+// second.
 const BY_HAND_SECONDS = 90;
 const ROWDYSEARCH_SECONDS = 1;
 const TIMES_FASTER = BY_HAND_SECONDS / ROWDYSEARCH_SECONDS;
@@ -55,8 +55,12 @@ const places = [
     <section class="flex flex-col gap-4">
       <div class="flex max-w-3xl flex-col gap-1">
         <h2 class="text-xl font-bold">Schedule Planner, before and after</h2>
-        <p class="text-zinc-400">The same class list. Flip between the three to see what changes.</p>
+        <p class="text-zinc-400">
+          The same class list. Flip between the three to see what changes.
+        </p>
       </div>
+      {/* name must differ for each one on a page. width and height: its screenshots' size in
+          pixels. */}
       <BeforeAfter
         name="planner"
         width={1914}
@@ -65,12 +69,14 @@ const places = [
           {
             label: "Without RowdySearch",
             image: "/extension/planner-without.webp",
-            description: "Schedule Planner's list of sections for CS 2123 Data Structures, as UTSA shows it.",
+            description:
+              "Schedule Planner's list of sections for CS 2123 Data Structures, as UTSA shows it.",
           },
           {
             label: "With RowdySearch",
             image: "/extension/planner-with.webp",
-            description: "The same list with a RowdySearch column: a Search button beside every section.",
+            description:
+              "The same list with a RowdySearch column: a Search button beside every section.",
           },
           {
             label: "After one click",
@@ -87,6 +93,7 @@ const places = [
         <h2 class="text-xl font-bold">Browse Classes, before and after</h2>
         <p class="text-zinc-400">UTSA's class search, with the same three views.</p>
       </div>
+      {/* "banner" because Browse Classes is part of Banner, UTSA's registration system. */}
       <BeforeAfter
         name="banner"
         width={1905}
@@ -95,12 +102,14 @@ const places = [
           {
             label: "Without RowdySearch",
             image: "/extension/banner-without.webp",
-            description: "Browse Classes results for POL 1013 Intro to American Politics, as UTSA shows them.",
+            description:
+              "Browse Classes results for POL 1013 Intro to American Politics, as UTSA shows them.",
           },
           {
             label: "With RowdySearch",
             image: "/extension/banner-with.webp",
-            description: "The same results with a RowdySearch column: a Search button beside every class.",
+            description:
+              "The same results with a RowdySearch column: a Search button beside every class.",
           },
           {
             label: "After one click",
@@ -119,22 +128,31 @@ const places = [
       </div>
       <div class="grid gap-4 md:grid-cols-2">
         <div class="flex flex-col gap-3 rounded-xl bg-zinc-800 p-5">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-400">Without RowdySearch</h3>
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+            Without RowdySearch
+          </h3>
           <p class="text-2xl font-semibold">{BY_HAND_SECONDS} seconds</p>
           <ol class="flex list-decimal flex-col gap-1.5 pl-5 text-zinc-300">
-            {withoutSteps.map((step) => <li>{step}</li>)}
+            {withoutSteps.map((step) => (
+              <li>{step}</li>
+            ))}
           </ol>
           <p class="mt-auto border-t border-zinc-700 pt-3 text-zinc-300">
-            <strong class="text-zinc-100">No grade data.</strong> You can't get it. UTSA doesn't publish it.
+            <strong class="text-zinc-100">No grade data.</strong> You can't get it. UTSA doesn't
+            publish it.
           </p>
         </div>
         <div class="flex flex-col gap-3 rounded-xl bg-zinc-800 p-5 ring-1 ring-orange-500">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-orange-400">With RowdySearch</h3>
-          <p class="text-2xl font-semibold">{ROWDYSEARCH_SECONDS} second</p>
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-orange-400">
+            With RowdySearch
+          </h3>
+          <p class="text-2xl font-semibold">{formatCount(ROWDYSEARCH_SECONDS, "second")}</p>
           <ol class="flex list-decimal flex-col gap-1.5 pl-5 text-zinc-300">
             <li>Click Search.</li>
           </ol>
-          <p class="mt-auto border-t border-zinc-700 pt-3 font-semibold text-orange-400">Comes with grade data.</p>
+          <p class="mt-auto border-t border-zinc-700 pt-3 font-semibold text-orange-400">
+            Comes with grade data.
+          </p>
         </div>
       </div>
     </section>

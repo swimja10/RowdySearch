@@ -9,7 +9,8 @@ type Props = {
 const { offering } = Astro.props;
 ---
 
-{/* The default slot says whose class it was, on a course page. */}
+{/* Whatever a page puts between this component's tags shows under the semester. The course page
+    puts the professor's name there, because the newest syllabus could be anyone's. */}
 {offering === undefined ? (
   <span class="text-sm text-zinc-500">No syllabus on Simple Syllabus</span>
 ) : (

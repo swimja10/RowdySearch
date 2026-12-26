@@ -10,17 +10,32 @@ import Base from "../../layouts/Base.astro";
 
 const professors = Object.values(loadData().professors).sort(byLastName);
 
-// The first letter of the last name, with accents taken off ("Á" goes under A).
-const letterOf = (professor: Professor) =>
-  lastNameOf(professor.name).normalize("NFKD").replace(/[^A-Za-z]/g, "").charAt(0).toUpperCase() || "#";
+// The letter a professor is listed under: the first letter of the last name, with accents taken
+// off ("Á" goes under A), or "#" when the last name has no letters.
+const letterOf = (professor: Professor) => {
+  // NFKD splits "Á" into a plain "A" and a separate accent mark. The replace then drops the mark,
+  // and anything else that isn't a letter.
+  const lettersOnly = lastNameOf(professor.name)
+    .normalize("NFKD")
+    .replace(/[^A-Za-z]/g, "");
+  return lettersOnly.charAt(0).toUpperCase() || "#";
+};
 
 // The first professor under each letter is where that letter's button jumps to.
 const firstUnder = new Map<string, Professor>();
 for (const professor of professors) {
-  if (!firstUnder.has(letterOf(professor))) firstUnder.set(letterOf(professor), professor);
+  const letter = letterOf(professor);
+  if (!firstUnder.has(letter)) firstUnder.set(letter, professor);
 }
 const letters = [...firstUnder.keys()].sort();
-const letterStartedBy = (professor: Professor) => (firstUnder.get(letterOf(professor)) === professor ? letterOf(professor) : undefined);
+
+// The id of a professor's place in the list: "B" for the first professor under B, so the B button's
+// "#B" jumps there, and undefined for everyone else. Astro leaves out an attribute that's
+// undefined.
+const letterStartedBy = (professor: Professor) => {
+  const letter = letterOf(professor);
+  return firstUnder.get(letter) === professor ? letter : undefined;
+};
 
 const summary = `All ${professors.length.toLocaleString("en-US")} UTSA professors on RowdySearch, by last name.`;
 ---
@@ -36,15 +51,28 @@ const summary = `All ${professors.length.toLocaleString("en-US")} UTSA professor
 
     <nav aria-label="Jump to a letter" class="flex flex-wrap gap-1">
       {letters.map((letter) => (
-        <a href={`#${letter}`} class="flex size-9 items-center justify-center rounded-lg bg-zinc-800 text-sm font-semibold text-orange-400 hover:bg-zinc-700">{letter}</a>
+        <a
+          href={`#${letter}`}
+          class="flex size-9 items-center justify-center rounded-lg bg-zinc-800 text-sm font-semibold text-orange-400 hover:bg-zinc-700">
+          {letter}
+        </a>
       ))}
     </nav>
 
+    {/* The list shows one page at a time. What that needs is at the top of
+        components/Pager.astro. */}
     <div data-paged="page" class="flex scroll-mt-4 flex-col gap-4">
       <ul class="columns-2 gap-6 sm:columns-3 lg:columns-4">
         {professors.map((professor, index) => (
-          <li data-paged-item id={letterStartedBy(professor)} class:list={["break-inside-avoid scroll-mt-4", isLater(index) && "later"]}>
-            <a href={professorUrl(professor.name)} class="block py-1.5 text-orange-400 hover:text-orange-300 hover:underline">{professor.name}</a>
+          <li
+            data-paged-item
+            id={letterStartedBy(professor)}
+            class:list={["break-inside-avoid scroll-mt-4", isLater(index) && "later"]}>
+            <a
+              href={professorUrl(professor.name)}
+              class="block py-1.5 text-orange-400 hover:text-orange-300 hover:underline">
+              {professor.name}
+            </a>
           </li>
         ))}
       </ul>

@@ -1,14 +1,13 @@
 ---
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
-import { subjectUrl } from "../../data/addresses.ts";
-import Pager from "../../components/Pager.astro";
 import { loadCatalog } from "../../data/catalog.ts";
-import { isLater } from "../../data/paging.ts";
+import { loadColleges } from "../../data/colleges.ts";
 import { formatCount } from "../../data/shared.ts";
 import Base from "../../layouts/Base.astro";
 
-const subjects = [...loadCatalog().subjects.values()];
-const summary = `Browse all ${subjects.length} subjects UTSA has offered courses in, from ${subjects[0].subject} to ${subjects.at(-1)!.subject}.`;
+// Every subject (MAT, CS, ...) under its college and department.
+const colleges = loadColleges();
+const summary = `Browse all ${loadCatalog().subjects.size} subjects UTSA has offered courses in, by college and department.`;
 ---
 
 <Base title="Every subject at UTSA" description={summary}>
@@ -16,22 +15,75 @@ const summary = `Browse all ${subjects.length} subjects UTSA has offered courses
     <Breadcrumbs crumbs={[{ label: "Home", href: "/" }, { label: "Subjects" }]} />
 
     <header class="flex flex-col gap-2">
-      <h1 class="text-3xl font-bold">Subjects</h1>
+      <h1 class="text-4xl font-semibold tracking-tight">Subjects</h1>
       <p class="max-w-3xl text-zinc-300">{summary}</p>
     </header>
 
-    <div data-paged="page" class="flex scroll-mt-4 flex-col gap-4">
-      <ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-        {subjects.map((subject, index) => (
-          <li data-paged-item class:list={[isLater(index) && "later"]}>
-            <a href={subjectUrl(subject.subject)} class="flex flex-col rounded-xl bg-zinc-800 p-3 transition-colors hover:bg-zinc-700">
-              <span class="font-semibold text-orange-400">{subject.subject}</span>
-              <span class="text-xs text-zinc-400">{formatCount(subject.courses.length, "course")}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      <Pager total={subjects.length} />
+    {/* Each college is a <details>, which opens and closes by itself. They all start open, so
+        everything shows with JavaScript off. On a phone the script below closes them, which leaves
+        a short list of colleges to tap, except the one the address asks for (/subjects/#sciences,
+        where the header's menu leads). */}
+    <div data-college-list class="flex flex-col">
+      {colleges.map((college) => (
+        <details open id={college.slug} class="group scroll-mt-4 border-t border-zinc-700">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 outline-none hover:text-orange-300 focus-visible:ring-2 focus-visible:ring-orange-500 [&::-webkit-details-marker]:hidden">
+            <h2 class="text-xl font-semibold tracking-tight">{college.name}</h2>
+            <svg
+              viewBox="0 0 12 12"
+              class="size-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true">
+              <path d="M2.5 4.5 6 8l3.5-3.5" />
+            </svg>
+          </summary>
+          {/* A department's name is on top and its subjects are under it. Every line is 32px tall
+              (leading-8) with nothing added, so the rows stay level across the two columns. */}
+          <div class="gap-x-16 pb-8 md:columns-2">
+            {college.departments.map((department) => (
+              <section class="break-inside-avoid leading-8 not-last:mb-8">
+                <h3 class="font-semibold text-zinc-100">{department.name}</h3>
+                <ul>
+                  {department.subjects.map((subject) => (
+                    <li>
+                      <a
+                        href={subject.url}
+                        class="-mx-2 flex rounded-md px-2 outline-none hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-orange-500">
+                        <span class="w-14 shrink-0 text-orange-400">{subject.code}</span>
+                        <span class="text-zinc-300">{subject.name}</span>
+                        <span class="ml-auto shrink-0 pl-4 text-sm leading-8 text-zinc-400">
+                          {formatCount(subject.courses, "course")}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </details>
+      ))}
     </div>
   </div>
 </Base>
+
+<script is:inline>
+  (() => {
+    const colleges = document.querySelectorAll("[data-college-list] details");
+    const isPhone = matchMedia("(width < 40rem)").matches;
+
+    function openTheOneAskedFor() {
+      const asked = document.getElementById(location.hash.slice(1));
+      if (asked === null) return;
+      asked.open = true;
+      asked.scrollIntoView();
+    }
+
+    if (isPhone) for (const college of colleges) college.open = false;
+    openTheOneAskedFor();
+    window.addEventListener("hashchange", openTheOneAskedFor);
+  })();
+</script>

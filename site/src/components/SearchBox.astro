@@ -9,11 +9,19 @@ type Props = {
 
 const { size = "small", autofocus = false } = Astro.props;
 const isLarge = size === "large";
-const id = `search-${size}`;
+const id = `search-${size}`; // a page has at most one box of each size, so this is the only one
 ---
 
 {/* The search runs in the browser (see src/search/), so the form never submits: what you type is
-    never sent to a server. The results are drawn into the panel under the box. */}
+    never sent to a server. The results are drawn into the panel under the box.
+
+    src/search/client.ts finds the form by data-search and downloads the file named in
+    data-search-index: every professor and course there is to search. The file's name changes
+    whenever the data does. Given undefined, Astro leaves data-search-autofocus off.
+    role="combobox" and the aria- attributes tell screen readers the box has a list of suggestions
+    under it. client.ts changes aria-expanded as the panel opens and closes.
+    Course codes and names aren't dictionary words, so the phone keyboard's corrections are off.
+    enterkeyhint makes its Enter key say Go. */}
 <form
   role="search"
   class="relative w-full text-left"
@@ -21,7 +29,22 @@ const id = `search-${size}`;
   data-search
   data-search-index={searchIndexFile().url}
   data-search-autofocus={autofocus ? "" : undefined}>
-  <label class="sr-only" for={id}>Search RowdySearch</label>
+  <label class="sr-only" for={id}>
+    Search RowdySearch
+  </label>
+  {isLarge && (
+    <svg
+      viewBox="0 0 20 20"
+      class="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-zinc-400"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      aria-hidden="true">
+      <circle cx="8.5" cy="8.5" r="5.75" />
+      <path d="m13 13 4.5 4.5" />
+    </svg>
+  )}
   <input
     id={id}
     type="search"
@@ -37,25 +60,31 @@ const id = `search-${size}`;
     aria-controls={`${id}-results`}
     aria-autocomplete="list"
     class:list={[
-      "w-full rounded-xl bg-zinc-800 text-zinc-100 placeholder-zinc-500 outline-none ring-1 ring-zinc-700 focus:ring-2 focus:ring-orange-500",
-      isLarge ? "px-5 py-4 text-lg" : "px-3 py-2 text-sm",
+      "w-full rounded-lg bg-zinc-800 text-zinc-100 placeholder-zinc-400 outline-none ring-1 ring-zinc-600 focus:ring-2 focus:ring-orange-500",
+      isLarge ? "py-4 pr-5 pl-13 text-lg" : "px-3 py-2 text-sm",
     ]}
   />
   <div
     id={`${id}-results`}
     data-search-panel
     hidden
-    class="absolute top-full right-0 left-0 z-20 mt-2 max-h-[70vh] overflow-y-auto rounded-xl bg-zinc-800 shadow-2xl ring-1 ring-zinc-700">
-  </div>
+    class="absolute top-full right-0 left-0 z-20 mt-2 max-h-[70vh] overflow-y-auto rounded-lg bg-zinc-800 shadow-2xl ring-1 ring-zinc-700"></div>
   <noscript>
     <p class="mt-2 text-sm text-zinc-400">
       Search needs JavaScript. You can still browse{" "}
-      <a href="/subjects/" class="text-orange-400 underline">every subject</a> and{" "}
-      <a href="/professors/" class="text-orange-400 underline">every professor</a>.
+      <a href="/subjects/" class="text-orange-400 underline">
+        every subject
+      </a>{" "}
+      and{" "}
+      <a href="/professors/" class="text-orange-400 underline">
+        every professor
+      </a>
+      .
     </p>
   </noscript>
 </form>
 
 <script>
+  // Without "is:inline", Astro bundles a script into a file of its own, so this one can import.
   import "../search/client.ts";
 </script>

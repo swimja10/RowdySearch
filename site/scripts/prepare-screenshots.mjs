@@ -19,52 +19,91 @@ if (!sourceFolder) {
 const outputFolder = path.resolve(import.meta.dirname, "../public/extension");
 
 // Banner's header shows who is signed in at its right end. This much of it gets painted over.
+// Both are in pixels and fit the six screenshots below. New screenshots at another size or zoom
+// need them measured again: look at the images this makes to be sure the name is covered.
 const NAME_WIDTH = 165;
 const HEADER_HEIGHT = 48;
 
+// The two sets of three. "file" is the screenshot's exact name, odd spaces and dots included.
 const SETS = [
-  {
-    coversName: false,
-    shots: [
-      ["Schedule Planner Without RowdySearch.jpg", "planner-without.webp"],
-      ["Schedule planner with RowdySearch. .jpg", "planner-with.webp"],
-      ["Schedule planner with RowdySearch tab open .jpg", "planner-open.webp"],
-    ],
-  },
-  {
-    coversName: true,
-    shots: [
-      ["Registration Page without RowdySearch.jpg", "banner-without.webp"],
-      ["Registration Page with RowdySearch.jpg", "banner-with.webp"],
-      // The open sidebar already covers the name in this one.
-      ["Registration Page with RowdySearch tab open.jpg", "banner-open.webp", { keepsHeader: true }],
-    ],
-  },
+  [
+    {
+      file: "Schedule Planner Without RowdySearch.jpg",
+      output: "planner-without.webp",
+      coversName: false,
+    },
+    {
+      file: "Schedule planner with RowdySearch. .jpg",
+      output: "planner-with.webp",
+      coversName: false,
+    },
+    {
+      file: "Schedule planner with RowdySearch tab open .jpg",
+      output: "planner-open.webp",
+      coversName: false,
+    },
+  ],
+  [
+    {
+      file: "Registration Page without RowdySearch.jpg",
+      output: "banner-without.webp",
+      coversName: true,
+    },
+    {
+      file: "Registration Page with RowdySearch.jpg",
+      output: "banner-with.webp",
+      coversName: true,
+    },
+    {
+      file: "Registration Page with RowdySearch tab open.jpg",
+      output: "banner-open.webp",
+      coversName: false, // the open sidebar already covers the name in this one
+    },
+  ],
 ];
+
+// The header's own color, read from one pixel in the middle of the header, where it is blank.
+async function headerColorOf(screenshot, width) {
+  const pixel = await sharp(screenshot)
+    .extract({
+      left: Math.round(width / 2),
+      top: Math.round(HEADER_HEIGHT / 2),
+      width: 1,
+      height: 1,
+    })
+    .raw() // the pixel as three numbers: red, green, blue
+    .toBuffer({ resolveWithObject: true });
+  return { r: pixel.data[0], g: pixel.data[1], b: pixel.data[2] };
+}
+
+// A plain rectangle of one color (3 channels: red, green, blue), the size of the name. It's made
+// as a PNG image because an image is what composite() pastes on.
+async function nameCover(color) {
+  const rectangle = { width: NAME_WIDTH, height: HEADER_HEIGHT, channels: 3, background: color };
+  return sharp({ create: rectangle }).png().toBuffer();
+}
 
 await mkdir(outputFolder, { recursive: true });
 
-for (const set of SETS) {
-  const sizes = await Promise.all(set.shots.map(([file]) => sharp(path.join(sourceFolder, file)).metadata()));
+for (const shots of SETS) {
+  // The smallest width and height of the three, so that all three can be trimmed to it.
+  const sizes = await Promise.all(
+    shots.map((shot) => sharp(path.join(sourceFolder, shot.file)).metadata()),
+  );
   const width = Math.min(...sizes.map((size) => size.width));
   const height = Math.min(...sizes.map((size) => size.height));
 
-  for (const [file, output, options = {}] of set.shots) {
-    let image = sharp(path.join(sourceFolder, file)).extract({ left: 0, top: 0, width, height });
+  for (const shot of shots) {
+    const screenshot = path.join(sourceFolder, shot.file);
+    let image = sharp(screenshot).extract({ left: 0, top: 0, width, height });
 
-    if (set.coversName && !options.keepsHeader) {
-      // Paint over the name with the header's own color, read from a blank part of the header.
-      const { data } = await sharp(path.join(sourceFolder, file))
-        .extract({ left: Math.round(width / 2), top: Math.round(HEADER_HEIGHT / 2), width: 1, height: 1 })
-        .raw()
-        .toBuffer({ resolveWithObject: true });
-      const cover = await sharp({
-        create: { width: NAME_WIDTH, height: HEADER_HEIGHT, channels: 3, background: { r: data[0], g: data[1], b: data[2] } },
-      }).png().toBuffer();
+    if (shot.coversName) {
+      const cover = await nameCover(await headerColorOf(screenshot, width));
       image = image.composite([{ input: cover, left: width - NAME_WIDTH, top: 0 }]);
     }
 
-    await image.webp({ quality: 80 }).toFile(path.join(outputFolder, output));
-    console.log(`${output}  ${width}×${height}`);
+    // Quality is out of 100. 80 is sharp's own default for WebP.
+    await image.webp({ quality: 80 }).toFile(path.join(outputFolder, shot.output));
+    console.log(`${shot.output}  ${width}×${height}`);
   }
 }

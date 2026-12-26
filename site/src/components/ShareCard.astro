@@ -8,26 +8,70 @@ import {
   SITE_SHARE_TARGETS,
 } from "../data/share.ts";
 
-const buttonStyle = "group flex flex-col items-center gap-1 text-xs text-zinc-300 outline-none";
+// "group" on a button lets a "group-hover:" class on the icon inside apply while the button is
+// pointed at.
+const buttonStyle =
+  "group flex flex-col items-center gap-1.5 text-xs text-zinc-400 outline-none hover:text-zinc-100";
 const iconStyle =
-  "flex size-11 items-center justify-center rounded-full bg-zinc-900 transition-colors group-hover:bg-zinc-700 group-active:bg-zinc-600 group-focus-visible:ring-2 group-focus-visible:ring-orange-500";
+  "flex size-11 items-center justify-center rounded-full bg-zinc-800 transition-colors group-hover:bg-zinc-700 group-active:bg-zinc-600 group-focus-visible:ring-2 group-focus-visible:ring-orange-500";
+// Gray until pointed at, then the app's own color, which each button gives as --brand.
+const pictureStyle = "size-5 fill-zinc-300 transition-colors group-hover:fill-(--brand)";
+
+// Notes on the script, kept here because it is sent to every visitor as written:
+// - copyText gives a promise of whether the text was copied (true or false).
+// - navigator.clipboard is missing on old browsers and on pages that aren't on https, and the
+//   browser can refuse it. Then copyTheOldWay is used: the older command can only copy what is
+//   selected on the page, so the text goes into a box that is added, selected, copied, and taken
+//   away again.
+// - When copying the link fails, the link is selected for the reader to copy themselves.
+// - Phones and most desktops have a system share menu (navigator.share). Where there isn't one,
+//   More stays out of sight. Closing that menu without picking an app rejects the promise, which
+//   is fine, so the catch does nothing.
 ---
 
 {/* The same Share card as the extension's home page. Every button is a plain link, so it works
-    without JavaScript. The script below adds copying, and the system share menu where there is one. */}
+    without JavaScript. The script below adds copying, and the system share menu where there is one.
+
+    A target: { name: "Reddit", link: "https://...", icon: { color, path }, copiesMessage: false }.
+    The data-share-... attributes hand the script its texts from data/share.ts: "message" is the
+    sentence alone, and "text" is the sentence with the link after it. In the script,
+    card.dataset.shareText is the data-share-text attribute.
+    data-share-copies is only on the apps that have no share link (Instagram, for one): a click
+    copies the text, and the link then opens the app. Given undefined, Astro leaves the attribute
+    off.
+    role="status" has screen readers read the status line out when its text changes.
+    The ten apps and More take lines of 6, or of 4 on a phone. */}
 <section
-  class="flex flex-col gap-3 rounded-xl bg-zinc-800 p-4"
+  class="grid gap-x-16 gap-y-6 lg:grid-cols-[1fr_1.4fr]"
   data-share
   data-share-title={SHARE_TITLE}
   data-share-message={SHARE_MESSAGE}
   data-share-text={SHARE_TEXT}
   data-share-link={SHARE_LINK}>
-  <div class="flex flex-col">
-    <h2 class="font-semibold">Share RowdySearch</h2>
-    <p class="text-sm text-zinc-400">Know someone picking classes? Send it their way.</p>
+  <div class="flex flex-col gap-5">
+    <div class="flex flex-col gap-1">
+      <h2 class="text-2xl font-semibold tracking-tight">Share RowdySearch</h2>
+      <p class="text-zinc-400">Know someone picking classes? Send it their way.</p>
+    </div>
+    <div class="flex gap-2">
+      <input
+        readonly
+        value={SHARE_LINK}
+        aria-label="RowdySearch's link"
+        data-share-input
+        class="min-w-0 flex-1 rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 outline-none ring-1 ring-zinc-700 focus-visible:ring-2 focus-visible:ring-orange-500"
+      />
+      <button
+        type="button"
+        data-share-copy
+        class="min-w-24 shrink-0 cursor-pointer rounded-lg bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-900 transition-colors hover:bg-zinc-300">
+        Copy link
+      </button>
+    </div>
+    <p role="status" class="text-sm text-zinc-300 empty:hidden" data-share-status></p>
   </div>
 
-  <div class="grid grid-cols-5 gap-y-3 sm:grid-cols-11">
+  <div class="grid grid-cols-4 content-start gap-y-5 sm:grid-cols-6">
     {SITE_SHARE_TARGETS.map((target) => (
       <a
         href={target.link}
@@ -36,7 +80,11 @@ const iconStyle =
         class={buttonStyle}
         data-share-copies={target.copiesMessage ? target.name : undefined}>
         <span class={iconStyle}>
-          <svg viewBox="0 0 24 24" class="size-5" fill={target.icon.color} aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            class={pictureStyle}
+            style={`--brand: ${target.icon.color}`}
+            aria-hidden="true">
             <path d={target.icon.path} />
           </svg>
         </span>
@@ -45,99 +93,98 @@ const iconStyle =
     ))}
     <button type="button" class={buttonStyle} data-share-more hidden>
       <span class={iconStyle}>
-        <svg viewBox="0 0 24 24" class="size-5" fill={SHARE_MORE_ICON.color} aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          class={pictureStyle}
+          style={`--brand: ${SHARE_MORE_ICON.color}`}
+          aria-hidden="true">
           <path d={SHARE_MORE_ICON.path} />
         </svg>
       </span>
       More
     </button>
   </div>
-  <p role="status" class="text-xs text-zinc-400 empty:hidden" data-share-status></p>
-
-  <div class="flex gap-2">
-    <input
-      readonly
-      value={SHARE_LINK}
-      aria-label="RowdySearch's link"
-      data-share-input
-      class="min-w-0 flex-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-sm text-zinc-400 outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
-    />
-    <button
-      type="button"
-      data-share-copy
-      class="min-w-24 shrink-0 rounded bg-orange-600 px-2 py-1 text-sm text-zinc-100 transition-colors hover:bg-orange-500 active:bg-orange-400">
-      Copy link
-    </button>
-  </div>
 </section>
 
 <script is:inline>
-  (function () {
-    var STATUS_MESSAGE_MS = 4000;
-    var COPIED_LABEL_MS = 2000;
+  (() => {
+    const STATUS_MESSAGE_MS = 4000;
+    const COPIED_LABEL_MS = 2000;
 
-    // Copies text and says whether it worked, falling back to the browser's older copy command.
     function copyText(text) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         return navigator.clipboard.writeText(text).then(
-          function () { return true; },
-          function () { return copyTheOldWay(text); }
+          () => true,
+          () => copyTheOldWay(text),
         );
       }
       return Promise.resolve(copyTheOldWay(text));
     }
 
     function copyTheOldWay(text) {
-      var scratch = document.createElement("textarea");
-      scratch.value = text;
-      document.body.appendChild(scratch);
-      scratch.select();
-      var copied = false;
-      try { copied = document.execCommand("copy"); } catch (error) { copied = false; }
-      scratch.remove();
+      const temporaryBox = document.createElement("textarea");
+      temporaryBox.value = text;
+      document.body.appendChild(temporaryBox);
+      temporaryBox.select();
+      let copied;
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      }
+      temporaryBox.remove();
       return copied;
     }
 
-    document.querySelectorAll("[data-share]").forEach(function (card) {
-      var status = card.querySelector("[data-share-status]");
-      var input = card.querySelector("[data-share-input]");
-      var copyButton = card.querySelector("[data-share-copy]");
-      var moreButton = card.querySelector("[data-share-more]");
-      var statusTimer;
+    document.querySelectorAll("[data-share]").forEach((card) => {
+      const status = card.querySelector("[data-share-status]");
+      const input = card.querySelector("[data-share-input]");
+      const copyButton = card.querySelector("[data-share-copy]");
+      const moreButton = card.querySelector("[data-share-more]");
+      let statusTimer;
 
       function showStatus(text) {
         status.textContent = text;
         clearTimeout(statusTimer);
-        statusTimer = setTimeout(function () { status.textContent = ""; }, STATUS_MESSAGE_MS);
+        statusTimer = setTimeout(() => {
+          status.textContent = "";
+        }, STATUS_MESSAGE_MS);
       }
 
-      // Apps with no share link: copy the message as the click happens. The link then opens the app.
-      card.querySelectorAll("[data-share-copies]").forEach(function (link) {
-        link.addEventListener("click", function () {
-          var app = link.getAttribute("data-share-copies");
-          copyText(card.dataset.shareText).then(function (copied) {
-            showStatus(copied ? "Message copied. Paste it in " + app + "." : "Copy the link below and paste it in " + app + ".");
+      card.querySelectorAll("[data-share-copies]").forEach((link) => {
+        link.addEventListener("click", () => {
+          const app = link.getAttribute("data-share-copies");
+          copyText(card.dataset.shareText).then((copied) => {
+            if (copied) showStatus(`Message copied. Paste it in ${app}.`);
+            else showStatus(`Copy the link below and paste it in ${app}.`);
           });
         });
       });
 
-      input.addEventListener("focus", function () { input.select(); });
+      input.addEventListener("focus", () => input.select());
 
-      copyButton.addEventListener("click", function () {
-        copyText(card.dataset.shareLink).then(function (copied) {
-          if (!copied) { input.select(); return; }
+      copyButton.addEventListener("click", () => {
+        copyText(card.dataset.shareLink).then((copied) => {
+          if (!copied) {
+            input.select();
+            return;
+          }
           copyButton.textContent = "Copied!";
-          setTimeout(function () { copyButton.textContent = "Copy link"; }, COPIED_LABEL_MS);
+          setTimeout(() => {
+            copyButton.textContent = "Copy link";
+          }, COPIED_LABEL_MS);
         });
       });
 
-      // Phones and most desktops have a system share menu. Where there isn't one, More stays hidden.
       if (navigator.share) {
         moreButton.hidden = false;
-        moreButton.addEventListener("click", function () {
-          navigator
-            .share({ title: card.dataset.shareTitle, text: card.dataset.shareMessage, url: card.dataset.shareLink })
-            .catch(function () { /* Closing the menu without picking an app isn't a problem. */ });
+        moreButton.addEventListener("click", () => {
+          const shared = {
+            title: card.dataset.shareTitle,
+            text: card.dataset.shareMessage,
+            url: card.dataset.shareLink,
+          };
+          navigator.share(shared).catch(() => {});
         });
       }
     });

@@ -1,13 +1,12 @@
 ---
 import type { Page } from "../../../src/page.ts";
-import { subjectsToStartWith } from "../../../src/utils/subjects.ts";
+import { itemsToStartWith } from "../../../src/utils/comparedItems.ts";
 import { compareUrl } from "../compare/address.ts";
 import { professorSlug } from "../data/addresses.ts";
 import { loadCatalog } from "../data/catalog.ts";
 import { loadData } from "../data/professors.ts";
+import type { Crumb } from "../data/site.ts";
 import Breadcrumbs from "./Breadcrumbs.astro";
-
-type Crumb = { label: string; href?: string };
 
 type Props = {
   crumbs: Crumb[];
@@ -17,27 +16,48 @@ type Props = {
 
 const { crumbs, summary, page } = Astro.props;
 
-// Analytical Mode opens comparing the same things it would if opened from this page in the extension.
+// The link to Analytical Mode, comparing what it would if opened from this page in the extension.
+// What it compares are called items: a professor, a class, or a course.
+// The extension's itemsToStartWith picks them. For a course it finds the professors who taught
+// it most recently by searching for its code, which is why it is given the search index.
 const gradeData = { professors: loadData().professors, searchIndex: loadCatalog().searchIndex };
-const compare = compareUrl(subjectsToStartWith(page, gradeData), professorSlug);
+const itemsToCompare = itemsToStartWith(page, gradeData);
+// "/compare/?s=k.sean-beatty.mat-1213,c.mat-1213,p.sean-beatty": k. is a class, c. a course, p. a
+// professor. compareUrl also runs in the browser, which doesn't load every professor's slug, so
+// it is handed professorSlug to write each professor the way their page's address does.
+const compareLink = compareUrl(itemsToCompare, professorSlug);
 ---
 
 {/* The shape of every professor, class, and course page. On a phone it's one column, like the
-    extension's sidebar. On a desktop the numbers and charts sit on the left and the lists on the right. */}
+    extension's sidebar. On a desktop the numbers and charts sit on the left and the lists on the
+    right.
+
+    A page fills the named slots with <Fragment slot="heading">, slot="numbers" (the left column)
+    and slot="lists" (the right one). Anything else it puts inside goes in the last <slot />, across
+    the whole width: the course page's table of professors.
+
+    The columns are 5 to 7 wide. minmax(0, ...) and min-w-0 let a column be narrower than what's in
+    it, so a wide table scrolls sideways instead of stretching the page. */}
 <div class="flex flex-col gap-6">
   <Breadcrumbs crumbs={crumbs} />
 
   <header class="flex flex-col gap-2">
     <slot name="heading" />
     <p class="max-w-3xl text-zinc-300">{summary}</p>
-    <a href={compare} class="self-start rounded bg-zinc-700 px-2 py-1 text-sm text-zinc-200 transition-colors hover:bg-zinc-600 active:bg-zinc-500">
+    <a
+      href={compareLink}
+      class="self-start rounded bg-zinc-700 px-2 py-1 text-sm text-zinc-200 transition-colors hover:bg-zinc-600 active:bg-zinc-500">
       Compare in Analytical Mode
     </a>
   </header>
 
   <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
-    <div class="flex min-w-0 flex-col gap-5"><slot name="numbers" /></div>
-    <div class="flex min-w-0 flex-col gap-5"><slot name="lists" /></div>
+    <div class="flex min-w-0 flex-col gap-5">
+      <slot name="numbers" />
+    </div>
+    <div class="flex min-w-0 flex-col gap-5">
+      <slot name="lists" />
+    </div>
   </div>
 
   <slot />

@@ -7,6 +7,7 @@ type Frame = {
 
 type Props = {
   name: string; // unique on the page: "planner"
+  // Exactly three: the styles at the bottom are written out for three.
   frames: [Frame, Frame, Frame];
   width: number; // the screenshots' size in pixels, so the page doesn't jump as they load
   height: number;
@@ -18,15 +19,25 @@ const shownFirst = frames.length - 1;
 ---
 
 {/* Three screenshots of the same page, one shown at a time. The tabs are radio buttons, so
-    switching needs no JavaScript and works with the keyboard's arrow keys. */}
+    switching needs no JavaScript and works with the keyboard's arrow keys. The radio buttons
+    themselves are kept out of sight (sr-only) and their labels are the tabs you see.
+    role="presentation" tells screen readers the box around the labels means nothing by itself. */}
 <div class="before-after flex flex-col gap-3">
   {frames.map((frame, number) => (
-    <input type="radio" name={name} id={`${name}-${number}`} checked={number === shownFirst} class="sr-only" />
+    <input
+      type="radio"
+      name={name}
+      id={`${name}-${number}`}
+      checked={number === shownFirst}
+      class="sr-only"
+    />
   ))}
 
   <div class="tabs flex flex-wrap gap-2" role="presentation">
     {frames.map((frame, number) => (
-      <label for={`${name}-${number}`} class="cursor-pointer rounded-lg bg-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:bg-zinc-700">
+      <label
+        for={`${name}-${number}`}
+        class="cursor-pointer rounded-lg bg-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:bg-zinc-700">
         {frame.label}
       </label>
     ))}
@@ -34,12 +45,23 @@ const shownFirst = frames.length - 1;
 
   <div class="frames overflow-hidden rounded-xl ring-1 ring-zinc-700">
     {frames.map((frame) => (
-      <img src={frame.image} alt={frame.description} width={width} height={height} decoding="async" class="h-auto w-full" />
+      <img
+        src={frame.image}
+        alt={frame.description}
+        width={width}
+        height={height}
+        decoding="async"
+        class="h-auto w-full"
+      />
     ))}
   </div>
 </div>
 
 <style>
+  /* Astro keeps a component's <style> to that component's own elements. "A ~ B" picks a B that
+     comes later than A inside the same parent, and input:nth-of-type(2) is the second <input> in
+     its parent. So each line reads: while radio button N is chosen (or has the keyboard on it),
+     do this to image N or to label N. The var(--color-...) values are Tailwind's colors. */
   .frames img {
     display: none;
   }

@@ -1,11 +1,6 @@
 ---
-import { SITE_URL } from "../data/site.ts";
+import { SITE_URL, type Crumb } from "../data/site.ts";
 import Markup from "./Markup.astro";
-
-type Crumb = {
-  label: string;
-  href?: string; // left out for the page you're on
-};
 
 type Props = {
   crumbs: Crumb[];
@@ -13,14 +8,23 @@ type Props = {
 
 const { crumbs } = Astro.props;
 
-// The same trail for search engines, which show it above the page's title in results.
+// "/subjects/MAT/" -> "https://rowdysearch.com/subjects/MAT/". The last crumb has no href, because
+// it is the page you're on, so it gets this page's own address.
+function fullAddress(crumb: Crumb) {
+  const path = crumb.href ?? Astro.url.pathname;
+  return new URL(path, SITE_URL).href;
+}
+
+// The same trail for search engines, which show it above the page's title in results. <Markup>
+// puts it in the page unseen. The names with "@" are schema.org's. Google's Rich Results Test
+// checks it.
 const trail = {
   "@type": "BreadcrumbList",
   itemListElement: crumbs.map((crumb, number) => ({
     "@type": "ListItem",
     position: number + 1,
     name: crumb.label,
-    item: new URL(crumb.href ?? Astro.url.pathname, SITE_URL).href,
+    item: fullAddress(crumb),
   })),
 };
 ---
@@ -32,9 +36,13 @@ const trail = {
       <li class="flex items-center gap-2">
         {number > 0 && <span aria-hidden="true">›</span>}
         {crumb.href === undefined ? (
-          <span aria-current="page" class="text-zinc-400">{crumb.label}</span>
+          <span aria-current="page" class="text-zinc-400">
+            {crumb.label}
+          </span>
         ) : (
-          <a href={crumb.href} class="hover:text-orange-300 hover:underline">{crumb.label}</a>
+          <a href={crumb.href} class="hover:text-orange-300 hover:underline">
+            {crumb.label}
+          </a>
         )}
       </li>
     ))}

@@ -1,6 +1,6 @@
 ---
 import type { Rates } from "../data/catalog.ts";
-import { formatGpa, formatShare } from "../data/shared.ts";
+import { formatGpa, formatStudentPercent } from "../data/shared.ts";
 import Stat from "./Stat.astro";
 import StatGroup from "./StatGroup.astro";
 
@@ -9,15 +9,16 @@ type Props = {
 };
 
 const { rates } = Astro.props;
+const gradeCount = rates.grades;
 ---
 
 {/* How the grades break down, each out of everyone who got a letter grade or withdrew. */}
-{rates.grades > 0 && (
+{gradeCount > 0 && (
   <StatGroup title="Grade breakdown">
-    <Fragment slot="detail">{rates.grades.toLocaleString("en-US")} grades</Fragment>
+    <Fragment slot="detail">{gradeCount.toLocaleString("en-US")} grades</Fragment>
     <Stat label="Average GPA" value={formatGpa(rates.gpa)} />
-    <Stat label="A's" value={formatShare(rates.aPercent)} />
-    <Stat label="D's and F's" value={formatShare(rates.dAndFPercent)} />
-    <Stat label="Withdrew" value={formatShare(rates.withdrewPercent)} />
+    <Stat label="A's" value={formatStudentPercent(rates.aPercent)} />
+    <Stat label="D's and F's" value={formatStudentPercent(rates.dAndFPercent)} />
+    <Stat label="Withdrew" value={formatStudentPercent(rates.withdrewPercent)} />
   </StatGroup>
 )}

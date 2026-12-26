@@ -1,20 +1,130 @@
+/* The site's one stylesheet: Tailwind, and the few things its classes can't say. */
 @import "tailwindcss";
 
-/* Analytical Mode uses the extension's own components, so their classes are needed too. */
+/* Tailwind only writes CSS for the class names it finds in the site's files. Analytical Mode uses
+   the extension's own components, so this has it look through them too. */
 @source "../../../src/components";
 
-/* The same dark look as the extension's sidebar. */
+/* Hanken Grotesk, in one file with every weight. It is served from this site, so opening a page
+   tells no other company. "swap" shows the words in the device's own font until it arrives. */
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("../fonts/hanken-grotesk.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* What Tailwind's class names mean on this site. The grays keep their names (zinc-900 is the page,
+   zinc-800 a card, zinc-400 quiet text) but are darker and a little warmer than Tailwind's own, so
+   every page changes from here. */
+@theme {
+  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
+
+  --color-zinc-100: #f4f3f0;
+  --color-zinc-200: #e2e1dc;
+  --color-zinc-300: #c8c7c1;
+  --color-zinc-400: #a3a29b;
+  --color-zinc-500: #8a8982;
+  --color-zinc-600: #5c5b56;
+  --color-zinc-700: #383734;
+  --color-zinc-800: #1f1f1d;
+  --color-zinc-900: #111110;
+}
+
 html {
   color-scheme: dark;
   background-color: var(--color-zinc-900);
+  accent-color: var(--color-orange-500);
 }
 
 body {
   color: var(--color-zinc-100);
 }
 
+::selection {
+  background-color: var(--color-orange-500);
+  color: var(--color-zinc-900);
+}
+
+/* Underlines sit a little below the words, clear of the tails of g and y. */
+a {
+  text-underline-offset: 0.2em;
+}
+
+/* The bars on the home page (components/GradeComparison.astro). Orange is a good grade and blue a
+   bad one, and the stronger the color, the further from a C. Orange against blue is easy to tell
+   apart for people who are color-blind. A W isn't a grade, so it is only an outline. */
+.grade-part {
+  color: white;
+}
+
+.grade-part[data-grade="A"],
+.grade-part[data-grade="F"] {
+  color: var(--color-zinc-900);
+}
+
+/* A phone's bars are too narrow for every percent, so only the A's and F's keep theirs. */
+.grade-percent {
+  padding-left: 0.5rem;
+}
+
+@media (width < 40rem) {
+  .grade-percent {
+    padding-left: 0.3rem;
+    font-size: 0.75rem;
+  }
+
+  .grade-part:not([data-grade="A"], [data-grade="F"]) .grade-percent {
+    display: none;
+  }
+}
+
+.grade-part[data-grade="A"] {
+  background-color: #ff7a2e;
+}
+
+.grade-part[data-grade="B"] {
+  background-color: #c04a0c;
+}
+
+.grade-part[data-grade="C"] {
+  background-color: #73726c;
+}
+
+.grade-part[data-grade="D"] {
+  background-color: #2a70c2;
+}
+
+.grade-part[data-grade="F"] {
+  background-color: #7cc0fa;
+}
+
+.grade-part[data-grade="W"] {
+  box-shadow: inset 0 0 0 1px #75746e;
+}
+
+/* The bars draw themselves from left to right as the page opens, each starting 35ms after the one
+   above it. --row is a bar's place in the list (0, 1, 2...). */
+.grade-bar {
+  border-radius: 3px;
+  overflow: hidden;
+  animation: grade-bar-draws 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--row) * 35ms);
+}
+
+@keyframes grade-bar-draws {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
 /* Long lists show a page at a time (components/Pager.astro). Items on other pages are hidden,
-   but only once the page knows JavaScript is on, so with it off the whole list shows. */
+   but only once the page knows JavaScript is on, so with it off the whole list shows.
+   (A one-line script in layouts/Base.astro puts the "js" class on <html>.) */
 html.js .later {
   display: none;
 }
@@ -22,7 +132,8 @@ html.js .later {
 /* The phone menu (components/Header.astro). The button's three lines turn into an X, the menu comes
    down from the top to cover the screen, and its links arrive one after another. Closing plays it
    backwards: the header's script puts data-closing on the menu, waits, then closes it.
-   The timing follows apple.com's menu. */
+   The timing follows apple.com's menu. cubic-bezier(0.4, 0, 0.6, 1) is the speed curve every
+   movement here uses: it starts and ends gently. */
 .menu-icon {
   position: relative;
   display: block;
@@ -54,6 +165,8 @@ html.js .later {
   top: 14px;
 }
 
+/* Open and not closing: the X. The lines sit 7px apart, so moving the top one down 7px and the
+   bottom one up 7px brings both to the middle, where they cross. */
 details[data-menu][open]:not([data-closing]) .menu-icon span:nth-child(1) {
   transform: translateY(7px) rotate(45deg);
 }
@@ -66,15 +179,22 @@ details[data-menu][open]:not([data-closing]) .menu-icon span:nth-child(3) {
   transform: translateY(-7px) rotate(-45deg);
 }
 
+/* Opening needs no code: the menu isn't drawn while its <details> is closed, and a movement starts
+   each time its element appears. "both" keeps a movement's first frame until it starts and its
+   last frame after it ends. */
 .menu-panel {
   animation: menu-opens 400ms cubic-bezier(0.4, 0, 0.6, 1) both;
 }
 
+/* The first link waits 120ms for the menu to start coming down. --number is a link's place in the
+   menu (0, 1, 2...), set in Header.astro, so each link arrives 40ms after the one before it. */
 .menu-panel a {
   animation: menu-link-arrives 320ms cubic-bezier(0.4, 0, 0.6, 1) both;
   animation-delay: calc(120ms + var(--number) * 40ms);
 }
 
+/* Closing waits 40ms and then takes 240ms. CLOSING_TAKES_MS in Header.astro has to stay longer
+   than the two together. */
 details[data-closing] .menu-panel {
   animation: menu-closes 240ms cubic-bezier(0.4, 0, 0.6, 1) 40ms both;
 }
@@ -83,6 +203,8 @@ details[data-closing] .menu-panel a {
   animation: menu-link-leaves 160ms cubic-bezier(0.4, 0, 0.6, 1) both;
 }
 
+/* clip-path: inset(0 0 100% 0) cuts the whole menu away from the bottom up, so nothing shows.
+   inset(0) cuts nothing away. Going from one to the other is the menu coming down. */
 @keyframes menu-opens {
   from {
     opacity: 0;
@@ -126,15 +248,19 @@ details[data-closing] .menu-panel a {
   }
 }
 
-/* The page under the open menu doesn't scroll. 64rem is where the menu gives way to links in a row. */
+/* The page under the open menu doesn't scroll. 64rem is where the menu gives way to links in a row:
+   Tailwind's "lg", and the same width as in Header.astro's script. html:has(...) is the page while
+   it has an open menu in it. */
 @media (width < 64rem) {
   html:has(details[data-menu][open]) {
     overflow: hidden;
   }
 }
 
-/* For people who have asked their device for less movement, the menu just appears. */
+/* For people who have asked their device for less movement, the menu just appears.
+   !important lets these win over the closing rules above, which are more specific. */
 @media (prefers-reduced-motion: reduce) {
+  .grade-bar,
   .menu-icon span,
   .menu-panel,
   .menu-panel a {
@@ -143,7 +269,9 @@ details[data-closing] .menu-panel a {
   }
 }
 
-/* Pages that are mostly writing (About, The data, Privacy): headings, paragraphs, lists, and tables. */
+/* Pages that are mostly writing (About, The data, Privacy): headings, paragraphs, lists, and
+   tables. @apply uses Tailwind's classes inside an ordinary rule. Being in "@layer components"
+   lets a Tailwind class put on one of these elements still win over the rule here. */
 @layer components {
   .prose h2 {
     @apply mt-10 mb-3 text-xl font-bold;

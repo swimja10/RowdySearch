@@ -2,11 +2,16 @@
 // Facts about the page written for search engines and AI assistants, in schema.org's format.
 // People don't see it.
 type Props = {
-  data: Record<string, unknown>;
+  data: Record<string, unknown>; // any object: schema.org's names and their values
 };
 
-// "<" is written as <, so nothing in the data can end the script early.
-const json = JSON.stringify({ "@context": "https://schema.org", ...Astro.props.data }).replaceAll("<", "\\u003c");
+const facts = { "@context": "https://schema.org", ...Astro.props.data };
+// "<" is written as its code, \u003c, which means the same thing to whatever reads the JSON. That
+// way text like "</script>" in the data (a professor's name, say) can't end the script early.
+const json = JSON.stringify(facts).replaceAll("<", "\\u003c");
+
+// Below, set:html writes the text in exactly as it is, and is:inline has Astro leave the script
+// alone.
 ---
 
 <script type="application/ld+json" is:inline set:html={json} />

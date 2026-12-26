@@ -9,18 +9,47 @@ type Props = {
 const { showSearch } = Astro.props;
 const currentPath = Astro.url.pathname;
 const isCurrent = (href: string) => currentPath === href;
+
+// The script at the bottom is sent to every visitor as written, so its notes are here.
+// - Opening the menu needs no code (styles/global.css says why). Closing plays a movement first:
+//   a click on the <summary> would close the <details> at once, so preventDefault() stops that,
+//   the menu gets data-closing (global.css plays the closing movement while it has it), and
+//   closeNow() really closes it CLOSING_TAKES_MS later. That is a little longer than the
+//   movement in global.css (40ms waiting + 240ms moving).
+// - Tapped again while closing, the menu is still open, so taking data-closing off has
+//   global.css play the opening movement again.
+// - The open menu covers the screen, so opening it scrolls the page to its top, where the logo
+//   and the button are.
+// - matchMedia asks the same questions as @media in CSS. 64rem is the same width as "lg:".
+// - inert on <main> and <footer>: what is under the open menu can't be clicked, reached with the
+//   keyboard, or read out.
+// - "pageshow" with event.persisted means the browser showed the page from memory (Back). The
+//   menu shouldn't still be open then, or after a tablet is turned and the links are in a row.
+// - The (() => { ... })() around it keeps its names from clashing with another script's.
 ---
 
 {/*
   On a laptop or bigger: the logo, the search box, and the links on one line.
   On a tablet: the logo, the search box, and a menu button on one line.
-  On a phone: the logo and the menu button on one line, the search box under them.
-  The menu button opens the links over the whole screen. Its look and movement are in styles/global.css.
+  On a phone: the logo and the menu button on one line, the search box under them. (order-last and
+  w-full put the box on a line of its own. The md: classes undo that from a tablet up.)
+  The menu button opens the links over the whole screen. Its look and movement are in
+  styles/global.css.
+  With the links in a row, pointing at Subjects opens a menu of every college and its subjects.
+  menu/subjectsMenu.ts opens and fills it. Until then it is empty and hidden, and so is its arrow
+  button. On a phone or tablet, Subjects goes to its page, which lists the same things.
+
+  The aria-... attributes, here and in the other components, are for screen readers. They change
+  nothing on screen. class:list (Astro's) joins a list of class strings into one class attribute.
 */}
-<header class="border-b border-zinc-800">
-  <div class="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-    {/* The logo and the menu button stay on top of the open menu. */}
-    <a href="/" class="relative z-50 flex shrink-0 items-center gap-2 text-lg font-bold">
+<header>
+  <div class="relative mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
+    {/* The logo and the menu button (z-50) stay on top of the open menu (z-40). "relative" goes
+        with z-50: the menu button ignores z-50 without it. The search results (z-20, in
+        SearchBox.astro) go under the menu. */}
+    <a
+      href="/"
+      class="relative z-50 flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight">
       <img src="/icons/icon-48.png" alt="" width="28" height="28" class="size-7 rounded-md" />
       {SITE_NAME}
     </a>
@@ -31,31 +60,96 @@ const isCurrent = (href: string) => currentPath === href;
       </div>
     )}
 
-    <nav aria-label="Site" class="ml-auto hidden items-center gap-4 text-sm lg:flex">
-      {HEADER_LINKS.map((link) => (
-        <a
-          href={link.href}
-          aria-current={isCurrent(link.href) ? "page" : undefined}
-          class:list={["whitespace-nowrap hover:text-orange-300", isCurrent(link.href) ? "text-orange-400" : "text-zinc-300"]}>
-          {link.label}
-        </a>
-      ))}
+    <nav aria-label="Site" class="ml-auto hidden items-center gap-6 text-[0.9375rem] lg:flex">
+      {HEADER_LINKS.map((link) => {
+        const style = [
+          "whitespace-nowrap py-2 hover:text-orange-300",
+          isCurrent(link.href) ? "text-orange-400" : "text-zinc-300",
+        ];
+        const current = isCurrent(link.href) ? "page" : undefined;
+        if (link.href !== "/subjects/") {
+          return (
+            <a href={link.href} aria-current={current} class:list={style}>
+              {link.label}
+            </a>
+          );
+        }
+        return (
+          <div data-subjects-trigger class="flex items-center">
+            <a href={link.href} aria-current={current} class:list={style}>
+              {link.label}
+            </a>
+            <button
+              type="button"
+              hidden
+              aria-label="Subjects by college"
+              aria-expanded="false"
+              aria-controls="subjects-panel"
+              class="group -mr-2 cursor-pointer rounded p-2 text-zinc-400 outline-none hover:text-orange-300 focus-visible:ring-2 focus-visible:ring-orange-500">
+              <svg
+                viewBox="0 0 12 12"
+                class="size-3 transition-transform group-aria-expanded:rotate-180"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path d="M2.5 4.5 6 8l3.5-3.5" />
+              </svg>
+            </button>
+          </div>
+        );
+      })}
     </nav>
 
-    {/* <details> opens and closes by itself, so the menu works with JavaScript off. */}
+    {/* The height leaves room under it on a small laptop, where the longest college scrolls. */}
+    <div
+      id="subjects-panel"
+      data-subjects-panel
+      hidden
+      class="absolute inset-x-4 top-full z-30 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-lg bg-zinc-800 text-sm shadow-[0_24px_48px_-12px_rgb(0_0_0/0.8)] ring-1 ring-zinc-700">
+      <div class="grid grid-cols-[14.5rem_1fr]">
+        <div class="flex flex-col border-r border-zinc-700 p-3">
+          <ul data-colleges aria-label="Colleges"></ul>
+          <a
+            href="/subjects/"
+            class="mt-2 rounded-md px-3 py-2 font-medium text-orange-400 outline-none hover:text-orange-300 hover:underline focus-visible:ring-2 focus-visible:ring-orange-500">
+            See all subjects
+          </a>
+        </div>
+        <div data-college-subjects class="grid min-h-96 grid-cols-3 gap-x-6 px-7 pt-4"></div>
+      </div>
+    </div>
+
+    {/* <details> opens and closes by itself, so the menu works with JavaScript off.
+        Its button is the <summary>. list-none and [&::-webkit-details-marker]:hidden take away the
+        small triangle a <summary> normally has (older Safari needs the second one).
+        pt-24 on the panel is room for the logo and button. overscroll-contain keeps the page
+        under it still.
+        --number (0, 1, 2...) is for global.css, which brings the links in one after another. */}
     <details data-menu class="ml-auto lg:hidden">
       <summary
         aria-label="Menu"
         class="relative z-50 flex size-11 cursor-pointer list-none items-center justify-center rounded-lg text-zinc-100 [&::-webkit-details-marker]:hidden">
-        <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="menu-icon" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
       </summary>
-      <nav aria-label="Site menu" class="menu-panel fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-zinc-900 px-8 pt-24 pb-10">
+      <nav
+        aria-label="Site menu"
+        class="menu-panel fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-zinc-900 px-8 pt-24 pb-10">
         {HEADER_LINKS.map((link, number) => (
           <a
             href={link.href}
             aria-current={isCurrent(link.href) ? "page" : undefined}
             style={`--number: ${number}`}
-            class:list={["py-3 text-3xl font-semibold", isCurrent(link.href) ? "text-orange-400" : "text-zinc-100"]}>
+            class:list={[
+              "py-3 text-3xl font-semibold",
+              isCurrent(link.href) ? "text-orange-400" : "text-zinc-100",
+            ]}>
             {link.label}
           </a>
         ))}
@@ -64,15 +158,17 @@ const isCurrent = (href: string) => currentPath === href;
   </div>
 </header>
 
+<script>
+  import "../menu/subjectsMenu.ts";
+</script>
+
 <script is:inline>
-  // Opening the menu needs no code. This closes it smoothly: the closing movement plays first, and
-  // only then is the menu really closed.
   (() => {
     const menu = document.querySelector("details[data-menu]");
     const button = menu.querySelector("summary");
-    const noMovement = matchMedia("(prefers-reduced-motion: reduce)");
-    const linksInARow = matchMedia("(min-width: 64rem)"); // the same width as "lg:" above
-    const CLOSING_TAKES = 300; // milliseconds, a little longer than the closing movement in global.css
+    const wantsLessMovement = matchMedia("(prefers-reduced-motion: reduce)");
+    const linksInARow = matchMedia("(min-width: 64rem)");
+    const CLOSING_TAKES_MS = 300;
     let closingTimer;
 
     function closeNow() {
@@ -81,39 +177,37 @@ const isCurrent = (href: string) => currentPath === href;
       menu.open = false;
     }
 
-    function close() {
+    function closeSmoothly() {
       if (!menu.open || menu.hasAttribute("data-closing")) return;
-      if (noMovement.matches) return closeNow();
+      if (wantsLessMovement.matches) {
+        closeNow();
+        return;
+      }
       menu.setAttribute("data-closing", "");
-      closingTimer = setTimeout(closeNow, CLOSING_TAKES);
+      closingTimer = setTimeout(closeNow, CLOSING_TAKES_MS);
     }
 
     button.addEventListener("click", (event) => {
       if (menu.hasAttribute("data-closing")) {
-        // Tapped again while it was closing: open it again.
         event.preventDefault();
         clearTimeout(closingTimer);
         menu.removeAttribute("data-closing");
       } else if (menu.open) {
         event.preventDefault();
-        close();
+        closeSmoothly();
       } else {
-        // The menu covers the screen from the top, so the logo and the button have to be there too.
         window.scrollTo(0, 0);
       }
     });
 
     menu.addEventListener("toggle", () => {
       button.setAttribute("aria-label", menu.open ? "Close menu" : "Menu");
-      // While the menu covers the page, the keyboard can't reach what's under it.
       for (const part of document.querySelectorAll("main, footer")) part.inert = menu.open;
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") closeSmoothly();
     });
-    // Coming Back to a page that was left with the menu open, or turning a tablet to a width where
-    // the links are in a row: the menu shouldn't still be open.
     window.addEventListener("pageshow", (event) => {
       if (event.persisted) closeNow();
     });

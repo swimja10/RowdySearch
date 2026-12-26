@@ -8,14 +8,29 @@ const stores = [
 ---
 
 <div class="flex flex-wrap gap-3">
-  {stores.map((store) => (
+  {stores.map((store, number) => (
     <a
       href={store.link}
       target="_blank"
       rel="noreferrer"
-      class="rounded-lg bg-orange-600 px-4 py-2 font-medium text-zinc-100 transition-colors hover:bg-orange-500 active:bg-orange-400">
-      {/* The ︎ after the arrow keeps phones from drawing it as a colored emoji. */}
-      Add to {store.name} <span aria-hidden="true">&#8599;&#xFE0E;</span>
+      class:list={[
+        "flex items-center gap-2 rounded-lg px-4 py-2.5 font-semibold transition-colors",
+        number === 0
+          ? "bg-orange-500 text-zinc-900 hover:bg-orange-400 active:bg-orange-300"
+          : "text-zinc-100 ring-1 ring-zinc-600 ring-inset hover:bg-zinc-800 active:bg-zinc-700",
+      ]}>
+      Add to {store.name}
+      <svg
+        viewBox="0 0 12 12"
+        class="size-3"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true">
+        <path d="M3 9 9 3M4 3h5v5" />
+      </svg>
     </a>
   ))}
 </div>

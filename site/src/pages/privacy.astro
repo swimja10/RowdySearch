@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { CONTACT_EMAIL, DISCLAIMER } from "../data/site.ts";
 
+// Change this date whenever the policy's text below changes.
 const LAST_UPDATED = "November 17, 2026";
 ---
 
@@ -19,8 +20,12 @@ const LAST_UPDATED = "November 17, 2026";
 
     <h2>What the site collects</h2>
     <ul>
-      <li><strong>No accounts.</strong> There is nothing to sign up for and nothing to sign in to.</li>
-      <li><strong>No ads</strong> and no advertising trackers.</li>
+      <li>
+        <strong>No accounts.</strong> There is nothing to sign up for and nothing to sign in to.
+      </li>
+      <li>
+        <strong>No ads</strong> and no advertising trackers.
+      </li>
       <li>
         <strong>No cookies of its own.</strong> Cloudflare, which hosts the site, may set a
         short-lived security cookie to tell visitors from bots.
@@ -57,7 +62,9 @@ const LAST_UPDATED = "November 17, 2026";
     <p>If this policy changes, the new version will be posted here with a new date.</p>
 
     <h2>Contact</h2>
-    <p>Questions go to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+    <p>
+      Questions go to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+    </p>
     <p>{DISCLAIMER}</p>
   </article>
 </Base>

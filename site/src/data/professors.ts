@@ -2,11 +2,13 @@ import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { readProfessors, semesterRank, type Professor, type RawData } from "./shared.ts";
 
-// The build runs from site/, so the data file is one folder up. It's the same file the extension reads.
+// The build runs from site/, so the data file is one folder up. (process.cwd() is the folder a
+// command was run from. This file's own folder won't do: the build bundles this code and runs it
+// from another.)
 const DATA_FILE = path.resolve(process.cwd(), "../data/professors.json");
 
-// What the home page and the data page say about the whole data set.
-export type Totals = {
+// What the home, about and data pages say about the whole data set.
+type Totals = {
   professors: number;
   courses: number;
   sections: number;
@@ -16,8 +18,8 @@ export type Totals = {
   newestSemester: string; // the newest one with anything at all (a syllabus or an evaluation)
 };
 
-// How many sections one professor has taught of one course. The extension adds a semester's
-// sections together, so this count is read from the file itself.
+// How many sections one professor has taught of one course. readProfessors() adds a semester's
+// sections into one offering, so their number is lost there. It is counted here, from the file.
 export type SectionCount = {
   sections: number;
   graded: number; // the ones with grades released
@@ -36,15 +38,19 @@ let loaded: SiteData | undefined;
 export function loadData(): SiteData {
   if (loaded === undefined) {
     const raw: RawData = JSON.parse(readFileSync(DATA_FILE, "utf8"));
-    loaded = { raw, professors: readProfessors(raw), ...countSections(raw) };
+    const professors = readProfessors(raw);
+    const { sectionCounts, totals } = countSections(raw);
+    loaded = { raw, professors, sectionCounts, totals };
   }
   return loaded;
 }
 
-// The day the data was built, as "2026-11-17": when data/professors.json was last written. The
-// sitemap dates every page made from the data with it.
+// The day the data was built, as "2026-11-17": when data/professors.json was last written (on a
+// fresh copy of the repository, the day it was copied). The sitemap dates its pages with it.
 export function dataDate(): string {
-  return statSync(DATA_FILE).mtime.toISOString().slice(0, 10);
+  const lastWritten = statSync(DATA_FILE).mtime;
+  // "2026-11-17T08:30:00.000Z": the first 10 letters are the day.
+  return lastWritten.toISOString().slice(0, 10);
 }
 
 // One professor's course, as a key: "Sean Beatty|MAT 1213".
@@ -52,7 +58,18 @@ export function classKey(professorName: string, courseCode: string): string {
   return `${professorName}|${courseCode}`;
 }
 
-function countSections(raw: RawData): Pick<SiteData, "totals" | "sectionCounts"> {
+export function addSectionCounts(counts: SectionCount[]): SectionCount {
+  const total: SectionCount = { sections: 0, graded: 0 };
+  for (const count of counts) {
+    total.sections += count.sections;
+    total.graded += count.graded;
+  }
+  return total;
+}
+
+// Goes through every section in the file once. The file's shape is: professor's name -> course
+// code -> semester -> the list of sections they taught then.
+function countSections(raw: RawData): { sectionCounts: Map<string, SectionCount>; totals: Totals } {
   const sectionCounts = new Map<string, SectionCount>();
   const courses = new Set<string>();
   const gradedSemesters = new Set<string>();
@@ -72,6 +89,8 @@ function countSections(raw: RawData): Pick<SiteData, "totals" | "sectionCounts">
         for (const section of semesterSections) {
           sections++;
           count.sections++;
+          // A section's grades are { A: 12, "B+": 9, W: 1 }, or null when they aren't released yet.
+          // "x ?? y" is x, or y when x is null or undefined. ("?? 0" below is only for TypeScript.)
           const grades = Object.values(section.grades ?? {});
           if (grades.length === 0) continue;
           gradedSections++;
@@ -95,6 +114,7 @@ function countSections(raw: RawData): Pick<SiteData, "totals" | "sectionCounts">
       gradedSections,
       gradesCounted,
       gradedSemesters: oldestFirst(gradedSemesters),
+      // The last one. "!" tells TypeScript there is one.
       newestSemester: oldestFirst(allSemesters).at(-1)!,
     },
   };

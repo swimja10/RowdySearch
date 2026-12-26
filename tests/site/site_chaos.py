@@ -449,7 +449,7 @@ def tap_a_result(s):
 
 def comparison(state):
     """Analytical Mode has drawn the comparison: its table has John Heaps's CS 2123 and its average GPA."""
-    return page_shows("Side by side", "Grade spread", "John Heaps · CS 2123", "3.72")(state)
+    return page_shows("Side by side", "Grade spread", "John Heaps · CS 2123", "3.65")(state)
 
 
 def charts_drawn(s):
@@ -536,7 +536,7 @@ def compare_code_down(s):
 
 def compare_bad_address(s):
     s.goto("/compare/?s=p.nobody-here,c.zz-9999,k.john-heaps.cs-2123,k.john-heaps,what,,c.cs-2123,c.cs-2123,%3Cb%3E")
-    s.wait_for("only the real ones compared", page_shows("Comparing 2 of 8", "John Heaps · CS 2123", "CS 2123 (Every Professor)", "3.72"), 20)
+    s.wait_for("only the real ones compared", page_shows("Comparing 2 of 8", "John Heaps · CS 2123", "CS 2123 (Every Professor)", "3.65"), 20)
 
 
 def compare_javascript_off(s):
@@ -610,16 +610,93 @@ def paging_two_lists(s):
     assert shown(s, courses).first.inner_text() != first_course, "Next didn't change the courses"
     assert shown(s, professors).first.inner_text() == first_professor, "paging the courses moved the professors"
     assert "courses=2" in s.page.url
+
+
+def subjects_by_college(s):
+    """The Subjects page lists every college's subjects. On a phone it starts as a list of colleges to tap."""
+    subjects = lambda: s.page.locator("[data-college-list] a:visible").count()
     s.goto("/subjects/")
-    assert shown(s).count() == 50
-    s.page.get_by_role("button", name="Next").click()
-    assert shown(s).count() == 50 and "page=2" in s.page.url
+    everything = subjects()
+    assert everything >= 130, f"on a computer, the page shows {everything} subjects"
+
+    s.close()
+    s.__init__(s.browser, s.origin, phone=True)
+    s.goto("/subjects/")
+    assert subjects() == 0, "on a phone, the colleges didn't start closed"
+    s.page.locator("details#sciences summary").click()
+    assert 0 < subjects() < everything, "tapping Sciences didn't open only its subjects"
+    s.goto("/about/")
+    s.goto("/subjects/#business")
+    assert s.page.get_by_text("Accounting").first.is_visible(), "/subjects/#business didn't open Business"
+
+    s.close()
+    s.__init__(s.browser, s.origin, javascript=False, phone=True)
+    s.goto("/subjects/")
+    assert subjects() == everything, "with JavaScript off, some subjects are hidden"
+
+
+def subjects_menu(s):
+    """Pointing at Subjects in the header opens the menu of colleges and their subjects."""
+    panel = s.page.locator("[data-subjects-panel]")
+    subjects_link = s.page.locator("[data-subjects-trigger] > a")
+    arrow = s.page.locator("[data-subjects-trigger] > button")
+
+    def opens(how):
+        try:
+            panel.wait_for(state="visible", timeout=5000)
+        except Exception:
+            raise AssertionError(f"the menu didn't open with {how}") from None
+
+    s.goto("/about/")
+    arrow.wait_for(state="visible", timeout=5000)
+    subjects_link.hover()
+    opens("the mouse")
+    panel.get_by_role("link", name="Sciences", exact=True).hover()
+    mathematics = panel.locator("a[href='/subjects/mat/']")
+    mathematics.wait_for(state="visible", timeout=3000)
+    s.page.mouse.move(640, 790)
+    panel.wait_for(state="hidden", timeout=3000)
+
+    # With the keyboard: Enter on the arrow, Tab to the colleges, Right to the subjects, Left back.
+    focused = lambda: s.page.evaluate("document.activeElement.innerText")
+    arrow.focus()
+    s.page.keyboard.press("Enter")
+    opens("the keyboard")
+    panel.get_by_role("link", name="Sciences", exact=True).focus()
+    s.page.keyboard.press("ArrowRight")
+    assert "BIO" in focused(), f"the Right arrow went to {focused()!r}, not Sciences' first subject"
+    s.page.keyboard.press("ArrowLeft")
+    assert focused() == "Sciences", f"the Left arrow went to {focused()!r}, not back to Sciences"
+    s.page.keyboard.press("Escape")
+    assert panel.is_hidden(), "Escape didn't close the menu"
+
+    subjects_link.hover()
+    opens("the mouse, a second time")
+    panel.get_by_role("link", name="Sciences", exact=True).hover()
+    mathematics.click()
+    s.wait_for("the MAT page, from the menu", on_page("/subjects/mat/", "MAT"), 10)
+
+    # When its file won't load, Subjects is still a link to the page with the same list. After that
+    # it opens again by itself.
+    CHAOS.set([{"path": "subjects-menu", "status": 500, "times": 1}])
+    s.goto("/about/")
+    arrow.wait_for(state="visible", timeout=5000)
+    with s.page.expect_response("**/subjects-menu.json"):
+        arrow.click()
+    s.page.wait_for_timeout(200)
+    assert panel.is_hidden(), "the menu opened with nothing in it"
+    arrow.click()
+    opens("a second try")
+    CHAOS.set([{"path": "subjects-menu", "status": 500}])
+    s.goto("/about/")
+    subjects_link.click()
+    s.wait_for("the Subjects page", on_page("/subjects/", "Sciences"), 10)
 
 
 def paging_javascript_off(s):
     s.close()
     s.__init__(s.browser, s.origin, javascript=False)
-    for address in ("/professors/", "/subjects/", "/subjects/mus/"):
+    for address in ("/professors/", "/subjects/mus/"):
         s.goto(address)
         everything = s.page.locator("[data-paged-item]").count()
         assert shown(s).count() == everything, f"with JavaScript off, {address} shows {shown(s).count()} of {everything}"
@@ -674,7 +751,7 @@ def phone_menu(s):
     # Back to a page that was left with its menu open: it isn't still covering the page.
     button().click()
     links().filter(has_text="Subjects").click()
-    s.wait_for("the subject list", on_page("/subjects/", "Page 1 of"), 10)
+    s.wait_for("the subject list", on_page("/subjects/", "Sciences"), 10)
     s.page.go_back(wait_until="domcontentloaded")
     s.wait_for("the professor list again", on_page("/professors/", "Page 1 of"), 10)
     closes("going Back")
@@ -771,7 +848,7 @@ SCENARIOS = [healthy, slow_index, index_hiccup, index_down, index_cut_off, index
              arrow_keys, up_arrow_first, back_and_forward, nothing_to_find, tap_a_result,
              compare_healthy, compare_from_a_page, compare_data_hiccup, compare_data_down, compare_data_cut_off,
              compare_no_charts, compare_list_down, compare_code_down, compare_bad_address, compare_javascript_off,
-             paging, paging_two_lists, paging_javascript_off, phone_menu, desktop_links, found_by_search_engines]
+             paging, paging_two_lists, paging_javascript_off, subjects_by_college, subjects_menu, phone_menu, desktop_links, found_by_search_engines]
 
 # ---------------------------------------------------------------- the monkey
 

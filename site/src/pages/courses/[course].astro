@@ -1,4 +1,6 @@
 ---
+// A course's page, like /courses/cs-2123/: every professor's grades in it added together, the
+// newest syllabus, and a table of everyone who has taught it.
 import CourseStats from "../../components/CourseStats.astro";
 import GradeBars from "../../components/GradeBars.astro";
 import LatestSyllabus from "../../components/LatestSyllabus.astro";
@@ -12,20 +14,28 @@ import { formatCount, latestSyllabus } from "../../data/shared.ts";
 import { courseSummary } from "../../data/summaries.ts";
 import Base from "../../layouts/Base.astro";
 
+// Astro calls getStaticPaths once and makes one page for each item it returns. "params" fills in
+// the [course] in this file's name ("cs-2123"), and "props" comes to the code below as Astro.props.
 export function getStaticPaths() {
-  return [...loadCatalog().courses.keys()].map((code) => ({
-    params: { course: courseSlug(code) },
-    props: { code },
-  }));
+  const pages = [];
+  for (const code of loadCatalog().courses.keys()) {
+    pages.push({ params: { course: courseSlug(code) }, props: { code } });
+  }
+  return pages;
 }
 
 type Props = { code: string };
 
+// The "!" tells TypeScript the course is never missing: getStaticPaths only gives out real codes.
 const course = loadCatalog().courses.get(Astro.props.code)!;
 const summary = courseSummary(course);
 const professorCount = course.teachers.length;
-// The newest syllabus anyone posted, from whichever professor posted it.
+// The newest syllabus anyone posted, as { teacher, offering }, or null when nobody has posted one.
+// A teacher is a professor paired with their class in this course. The syllabus could be anyone's,
+// so the template puts that professor's name inside <LatestSyllabus>, which shows it with the
+// links.
 const syllabus = latestSyllabus(course.teachers);
+// A topics course has no name of its own (null): each professor's sections have their own title.
 const title = course.name === null ? course.code : `${course.code} ${course.name}`;
 ---
 
@@ -33,11 +43,21 @@ const title = course.name === null ? course.code : `${course.code} ${course.name
   <LookupPage
     page={{ type: "course", courseCode: course.code }}
     summary={summary}
-    crumbs={[{ label: "Home", href: "/" }, { label: course.subject, href: subjectUrl(course.subject) }, { label: course.code }]}>
+    crumbs={[
+      { label: "Home", href: "/" },
+      { label: course.subject, href: subjectUrl(course.subject) },
+      { label: course.code },
+    ]}>
+    {/* LookupPage has three places to fill: heading, numbers (the left column on a desktop), and
+        lists (the right column). Anything outside them goes below both. */}
     <Fragment slot="heading">
-      <h1 class="text-3xl font-bold">{course.code}{course.name !== null && ` · ${course.name}`}</h1>
+      <h1 class="text-3xl font-bold">
+        {course.code}
+        {course.name !== null && ` · ${course.name}`}
+      </h1>
       <p class="text-sm text-zinc-400">
-        {professorCount} {professorCount === 1 ? "professor has" : "professors have"} taught this class{course.name === null && ", each with their own topic"}
+        {professorCount} {professorCount === 1 ? "professor has" : "professors have"} taught this
+        class{course.name === null && ", each with their own topic"}
       </p>
     </Fragment>
 
@@ -54,7 +74,9 @@ const title = course.name === null ? course.code : `${course.code} ${course.name
       <Section title="Latest syllabus">
         <LatestSyllabus offering={syllabus?.offering}>
           {syllabus && (
-            <a href={classUrl(syllabus.teacher.professor.name, course.code)} class="text-sm text-orange-400 hover:text-orange-300 hover:underline">
+            <a
+              href={classUrl(syllabus.teacher.professor.name, course.code)}
+              class="text-sm text-orange-400 hover:text-orange-300 hover:underline">
               {syllabus.teacher.professor.name}
             </a>
           )}

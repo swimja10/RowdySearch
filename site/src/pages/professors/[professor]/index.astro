@@ -1,4 +1,6 @@
 ---
+// A professor's page, like /professors/sean-beatty/: their grades and ratings over every class,
+// a list of the courses they've taught, and what students say.
 import GradeBars from "../../../components/GradeBars.astro";
 import LookupPage from "../../../components/LookupPage.astro";
 import PersonStats from "../../../components/PersonStats.astro";
@@ -7,11 +9,22 @@ import Reviews from "../../../components/Reviews.astro";
 import Section from "../../../components/Section.astro";
 import { classUrl, professorSlug } from "../../../data/addresses.ts";
 import { ratesOf } from "../../../data/catalog.ts";
-import { classKey, loadData } from "../../../data/professors.ts";
-import { allOfferings, bluebookOf, formatCount, formatDepartment, formatRating, gradesOf, medianGrade } from "../../../data/shared.ts";
+import { addSectionCounts, classKey, loadData } from "../../../data/professors.ts";
+import {
+  allOfferings,
+  averageBluebook,
+  formatCount,
+  formatDepartment,
+  formatRating,
+  gradesOf,
+  medianGrade,
+} from "../../../data/shared.ts";
 import { professorSummary } from "../../../data/summaries.ts";
 import Base from "../../../layouts/Base.astro";
 
+// Astro calls getStaticPaths once and makes one page for each item it returns. "params" fills in
+// the [professor] in this file's folder ("sean-beatty"), and "props" comes to the code below as
+// Astro.props ({ name: "Sean Beatty" }).
 export function getStaticPaths() {
   return Object.keys(loadData().professors).map((name) => ({
     params: { professor: professorSlug(name) },
@@ -23,23 +36,25 @@ type Props = { name: string };
 
 const { professors, sectionCounts } = loadData();
 const professor = professors[Astro.props.name];
-const offerings = allOfferings(professor);
+const offerings = allOfferings(professor); // an offering is one semester of one class
 const grades = gradesOf(offerings);
 
-// Every section of every course they've taught.
-const sections = { sections: 0, graded: 0 };
-for (const course of professor.courses) {
-  const count = sectionCounts.get(classKey(professor.name, course.code))!;
-  sections.sections += count.sections;
-  sections.graded += count.graded;
-}
+// How many sections they've taught in all, as { sections, graded }, for the summary sentence. An
+// offering has a semester's sections added into one, so the numbers come from sectionCounts, which
+// has a count for every class (the "!" tells TypeScript it's never missing).
+const countOfEachClass = professor.courses.map((course) =>
+  sectionCounts.get(classKey(professor.name, course.code))!,
+);
+const sectionTotals = addSectionCounts(countOfEachClass);
 
-const summary = professorSummary(professor, sections, grades);
+const summary = professorSummary(professor, sectionTotals, grades);
 
 const classes = professor.courses.map((course) => ({
   course,
+  latestSemester: course.offerings[0].semester, // offerings are newest first
   median: medianGrade(gradesOf(course.offerings)),
-  bluebook: bluebookOf(course.offerings),
+  // The card shows the instructor's rating, as "Bluebook 4.6 / 5".
+  bluebook: averageBluebook(course.offerings),
 }));
 ---
 
@@ -47,14 +62,26 @@ const classes = professor.courses.map((course) => ({
   <LookupPage
     page={{ type: "professor", professorName: professor.name }}
     summary={summary}
-    crumbs={[{ label: "Home", href: "/" }, { label: "Professors", href: "/professors/" }, { label: professor.name }]}>
+    crumbs={[
+      { label: "Home", href: "/" },
+      { label: "Professors", href: "/professors/" },
+      { label: professor.name },
+    ]}>
+    {/* LookupPage has three places to fill: heading, numbers (the left column on a desktop), and
+        lists (the right column). */}
     <Fragment slot="heading">
       <h1 class="text-3xl font-bold">{professor.name}</h1>
-      {professor.department !== null && <p class="text-sm text-zinc-400">{formatDepartment(professor.department)}</p>}
+      {professor.department !== null && (
+        <p class="text-sm text-zinc-400">{formatDepartment(professor.department)}</p>
+      )}
     </Fragment>
 
     <Fragment slot="numbers">
-      <PersonStats rmp={professor.rmp} offerings={offerings} medianLabel="Median Grade (All Classes)" />
+      <PersonStats
+        rmp={professor.rmp}
+        offerings={offerings}
+        medianLabel="Median Grade (All Classes)"
+      />
       <Rates rates={ratesOf(grades)} />
       <Section title="Grades in All Classes">
         <GradeBars grades={grades} />
@@ -63,19 +90,23 @@ const classes = professor.courses.map((course) => ({
 
     <Fragment slot="lists">
       <Section title={`Classes (${professor.courses.length})`}>
-        {classes.map(({ course, median, bluebook }) => (
+        {classes.map(({ course, latestSemester, median, bluebook }) => (
           <div class="flex items-center justify-between gap-3 rounded-xl bg-zinc-800 p-3">
             <div class="flex flex-col items-start gap-0.5">
-              <a href={classUrl(professor.name, course.code)} class="font-medium text-orange-400 hover:text-orange-300 hover:underline">
+              <a
+                href={classUrl(professor.name, course.code)}
+                class="font-medium text-orange-400 hover:text-orange-300 hover:underline">
                 {course.code} · {course.title}
               </a>
               <span class="text-xs text-zinc-400">
-                Latest {course.offerings[0].semester} · {formatCount(course.offerings.length, "semester")}
+                Latest {latestSemester} · {formatCount(course.offerings.length, "semester")}
               </span>
             </div>
             <div class="flex shrink-0 flex-col items-end text-sm">
               <span>Median {median ?? "—"}</span>
-              {bluebook.sectionCount > 0 && <span class="text-zinc-400">{formatRating("Bluebook", bluebook.instructor)}</span>}
+              {bluebook.sectionCount > 0 && (
+                <span class="text-zinc-400">{formatRating("Bluebook", bluebook.instructor)}</span>
+              )}
             </div>
           </div>
         ))}

@@ -1,6 +1,6 @@
 import { buildSearchIndex, type SearchIndex } from "../../../src/searcher.ts";
 import { subjectOf } from "./addresses.ts";
-import { classKey, loadData, type SectionCount } from "./professors.ts";
+import { addSectionCounts, classKey, loadData, type SectionCount } from "./professors.ts";
 import {
   FINISHED_OR_WITHDREW,
   A_GRADES,
@@ -12,7 +12,6 @@ import {
   gradesOf,
   medianGrade,
   percentWhoGot,
-  semesterRank,
   teachersOf,
   type GradeCounts,
   type LetterGrade,
@@ -25,7 +24,7 @@ export type CourseEntry = {
   code: string;
   subject: string;
   name: string | null; // null for a topics course, where every professor teaches their own topic
-  teachers: Teacher[]; // whoever taught it most recently first, in the same order as the extension
+  teachers: Teacher[]; // each is { professor, course }; whoever taught it most recently is first
   grades: GradeCounts; // everyone's grades added up
   median: LetterGrade | null;
   sections: SectionCount; // every professor's sections added up
@@ -33,14 +32,14 @@ export type CourseEntry = {
 };
 
 // A subject like MAT, with its courses and everyone who has taught one of them.
-export type SubjectEntry = {
+type SubjectEntry = {
   subject: string;
   courses: CourseEntry[]; // by course number
   professors: Professor[]; // by last name
 };
 
 type Catalog = {
-  searchIndex: SearchIndex; // the extension's search index, over every professor
+  searchIndex: SearchIndex; // the extension's; teachersOf(), LookupPage and compare.astro use it
   courses: Map<string, CourseEntry>; // by course code
   subjects: Map<string, SubjectEntry>; // by subject, in alphabetical order
 };
@@ -54,47 +53,72 @@ export function loadCatalog(): Catalog {
   const { professors, sectionCounts } = loadData();
   const searchIndex = buildSearchIndex(professors);
 
+  const courses = new Map<string, CourseEntry>();
+  for (const code of courseCodesOf(professors)) {
+    // The extension's own function, so a course's page and the sidebar list the same professors
+    // in the same order.
+    const teachers = teachersOf(code, professors, searchIndex);
+    courses.set(code, courseEntryOf(code, teachers, sectionCounts));
+  }
+
+  built = { searchIndex, courses, subjects: subjectsOf(courses) };
+  return built;
+}
+
+function courseCodesOf(professors: Record<string, Professor>): string[] {
   const codes = new Set<string>();
   for (const professor of Object.values(professors)) {
     for (const course of professor.courses) codes.add(course.code);
   }
+  return [...codes].sort();
+}
 
-  const courses = new Map<string, CourseEntry>();
-  for (const code of [...codes].sort()) {
-    const teachers = teachersOf(code, professors, searchIndex);
-    const grades = gradesOf(teachers.flatMap((teacher) => teacher.course.offerings));
-    const sections: SectionCount = { sections: 0, graded: 0 };
-    for (const teacher of teachers) {
-      const count = sectionCounts.get(classKey(teacher.professor.name, code))!;
-      sections.sections += count.sections;
-      sections.graded += count.graded;
-    }
+function courseEntryOf(
+  code: string,
+  teachers: Teacher[],
+  sectionCounts: Map<string, SectionCount>,
+): CourseEntry {
+  const everyOffering = teachers.flatMap((teacher) => teacher.course.offerings);
+  const grades = gradesOf(everyOffering);
 
-    courses.set(code, {
-      code,
-      subject: subjectOf(code),
-      name: courseName(teachers),
-      teachers,
-      grades,
-      median: medianGrade(grades),
-      sections,
-      lastTaught: teachers[0].course.offerings[0].semester,
-    });
-  }
+  // The "!" says the count is never missing: loadData() counts every professor's every course.
+  const countOfEachTeacher = teachers.map(
+    (teacher) => sectionCounts.get(classKey(teacher.professor.name, code))!,
+  );
 
+  return {
+    code,
+    subject: subjectOf(code),
+    name: courseName(teachers),
+    teachers,
+    grades,
+    median: medianGrade(grades),
+    sections: addSectionCounts(countOfEachTeacher),
+    // Teachers are newest first, and so are each teacher's offerings: the first offering of the
+    // first teacher is the latest.
+    lastTaught: teachers[0].course.offerings[0].semester,
+  };
+}
+
+// Groups the courses by subject. They arrive in alphabetical order, so the subjects come out in
+// alphabetical order and each subject's courses by course number.
+function subjectsOf(courses: Map<string, CourseEntry>): Map<string, SubjectEntry> {
   const subjects = new Map<string, SubjectEntry>();
   for (const course of courses.values()) {
-    if (!subjects.has(course.subject)) subjects.set(course.subject, { subject: course.subject, courses: [], professors: [] });
+    if (!subjects.has(course.subject)) {
+      subjects.set(course.subject, { subject: course.subject, courses: [], professors: [] });
+    }
     const subject = subjects.get(course.subject)!;
     subject.courses.push(course);
     for (const teacher of course.teachers) {
-      if (!subject.professors.includes(teacher.professor)) subject.professors.push(teacher.professor);
+      // A professor is one object, shared by all their courses, so includes() finds them again.
+      if (!subject.professors.includes(teacher.professor)) {
+        subject.professors.push(teacher.professor);
+      }
     }
   }
   for (const subject of subjects.values()) subject.professors.sort(byLastName);
-
-  built = { searchIndex, courses, subjects };
-  return built;
+  return subjects;
 }
 
 // "Sean Beatty" sorts under B.
@@ -103,12 +127,14 @@ export function lastNameOf(professorName: string): string {
 }
 
 export function byLastName(first: Professor, second: Professor): number {
-  return lastNameOf(first.name).localeCompare(lastNameOf(second.name)) || first.name.localeCompare(second.name);
+  const byLast = lastNameOf(first.name).localeCompare(lastNameOf(second.name));
+  if (byLast !== 0) return byLast;
+  return first.name.localeCompare(second.name);
 }
 
-// The numbers shown under the headline ones, each out of everyone who got a letter grade or withdrew.
+// The numbers shown under the headline ones, each out of everyone with a letter grade or a W.
 export type Rates = {
-  grades: number; // how many grades they're out of
+  grades: number; // a count, not a GradeCounts: how many grades the percents are out of
   gpa: number | null;
   aPercent: number | null;
   dAndFPercent: number | null;
@@ -123,9 +149,4 @@ export function ratesOf(grades: GradeCounts): Rates {
     dAndFPercent: percentWhoGot(grades, D_AND_F_GRADES),
     withdrewPercent: percentWhoGot(grades, WITHDREW),
   };
-}
-
-// Newest semester first, the way every list of semesters is shown.
-export function newestFirst(semesters: string[]): string[] {
-  return [...semesters].sort((first, second) => semesterRank(second) - semesterRank(first));
 }

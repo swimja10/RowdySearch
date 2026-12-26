@@ -1,4 +1,7 @@
 ---
+// A class's page, like /professors/sean-beatty/mat-1213/: one professor's grades, ratings, syllabi,
+// and reviews in one course. (The Rate My Professors numbers are the same on all of a professor's
+// pages.)
 import GradeBars from "../../../components/GradeBars.astro";
 import LatestSyllabus from "../../../components/LatestSyllabus.astro";
 import LookupPage from "../../../components/LookupPage.astro";
@@ -7,12 +10,18 @@ import Rates from "../../../components/Rates.astro";
 import Reviews from "../../../components/Reviews.astro";
 import Section from "../../../components/Section.astro";
 import SyllabusLinks from "../../../components/SyllabusLinks.astro";
-import { courseSlug, courseUrl, professorSlug, professorUrl, subjectUrl } from "../../../data/addresses.ts";
+import {
+  courseSlug,
+  courseUrl,
+  professorSlug,
+  professorUrl,
+  subjectUrl,
+} from "../../../data/addresses.ts";
 import { loadCatalog, ratesOf } from "../../../data/catalog.ts";
 import { classKey, loadData } from "../../../data/professors.ts";
 import {
   FINISHED_OR_WITHDREW,
-  bluebookOf,
+  averageBluebook,
   countStudents,
   findCourse,
   formatCount,
@@ -24,46 +33,80 @@ import {
 import { classSummary } from "../../../data/summaries.ts";
 import Base from "../../../layouts/Base.astro";
 
-// One page for every course every professor has taught.
+// Astro calls getStaticPaths once and makes one page for each item it returns. "params" fills in
+// the [professor] and [course] in this file's path ("sean-beatty", "mat-1213"), and "props" comes
+// to the code below as Astro.props ({ name: "Sean Beatty", code: "MAT 1213" }).
 export function getStaticPaths() {
-  return Object.values(loadData().professors).flatMap((professor) =>
-    professor.courses.map((course) => ({
-      params: { professor: professorSlug(professor.name), course: courseSlug(course.code) },
-      props: { name: professor.name, code: course.code },
-    })),
-  );
+  const pages = [];
+  for (const professor of Object.values(loadData().professors)) {
+    for (const course of professor.courses) {
+      pages.push({
+        params: { professor: professorSlug(professor.name), course: courseSlug(course.code) },
+        props: { name: professor.name, code: course.code },
+      });
+    }
+  }
+  return pages;
 }
 
 type Props = { name: string; code: string };
 
 const { professors, sectionCounts } = loadData();
 const professor = professors[Astro.props.name];
+// Each "!" tells TypeScript a value is never missing: getStaticPaths only gives out real classes.
+// This professor's class: title, offerings.
 const course = findCourse(professor, Astro.props.code)!;
+// The course with every professor in it: name, teachers, median.
 const wholeCourse = loadCatalog().courses.get(course.code)!;
 
 const grades = gradesOf(course.offerings);
-const sections = sectionCounts.get(classKey(professor.name, course.code))!;
-const summary = classSummary(professor, course, sections, grades, wholeCourse);
+// How many sections this class has had, as { sections, graded }.
+const sectionCount = sectionCounts.get(classKey(professor.name, course.code))!;
+// "Across 14 sections of MAT 1213, Sean Beatty's median grade was B-. The median for all 20
+// professors was C+."
+const summary = classSummary(professor, course, sectionCount, grades, wholeCourse);
 
 // Reviews of this course before reviews of the professor's other courses. Rate My Professors keeps
-// the course the way the student typed it ("ACC2013", or just "2013"), so only the number is compared.
-const courseNumber = course.code.split(" ")[1];
-const isThisCourse = (review: Review) => review.course.match(/\d{4}/)?.[0] === courseNumber;
-const reviews = [...professor.rmp.reviews].sort((first, second) => Number(isThisCourse(second)) - Number(isThisCourse(first)));
+// the course the way the student typed it ("ACC2013", or just "2013"), so only the number is
+// compared.
+const courseNumber = course.code.split(" ")[1]; // "MAT 1213" -> "1213"
+const isThisCourse = (review: Review) => {
+  // "ACC2013" -> "2013", or undefined when the student typed no four-digit number.
+  const numberTyped = review.course.match(/\d{4}/)?.[0];
+  return numberTyped === courseNumber;
+};
+// What sort() expects back: -1 puts `first` ahead, 1 puts `second` ahead, 0 leaves the two as they
+// were.
+const thisCourseFirst = (first: Review, second: Review) => {
+  const firstIsThisCourse = isThisCourse(first);
+  const secondIsThisCourse = isThisCourse(second);
+  if (firstIsThisCourse === secondIsThisCourse) return 0;
+  return firstIsThisCourse ? -1 : 1;
+};
+// A copy, because sort() changes the list it's given and the professor's other pages show the same
+// one.
+const reviews = [...professor.rmp.reviews].sort(thisCourseFirst);
+
+// Offerings are newest first, so the first one with a syllabus is the latest.
+const latestWithSyllabus = course.offerings.find((offering) => offering.syllabi.length > 0);
 
 const semesters = course.offerings.map((offering) => ({
   offering,
   median: medianGrade(offering.grades),
-  bluebook: bluebookOf([offering]),
+  bluebook: averageBluebook([offering]),
   gradeCount: countStudents(offering.grades, FINISHED_OR_WITHDREW),
   // A semester the class was listed under another name (an older one, or another topic) says so.
   otherTitles: offering.titles.filter((title) => title !== course.title),
 }));
 
-const everyoneElse = wholeCourse.teachers.length > 1 && wholeCourse.median !== null;
+// The whole course's median sits beside this professor's, but only when someone else has taught it
+// too.
+const showsCourseMedian = wholeCourse.teachers.length > 1 && wholeCourse.median !== null;
 ---
 
-<Base title={`${professor.name}, ${course.code} at UTSA: ${course.title} grades and reviews`} description={summary}>
+<Base
+  title={`${professor.name}, ${course.code} at UTSA: ${course.title} grades and reviews`}
+  description={summary}>
   <LookupPage
     page={{ type: "class", professorName: professor.name, courseCode: course.code }}
     summary={summary}
@@ -73,12 +116,24 @@ const everyoneElse = wholeCourse.teachers.length > 1 && wholeCourse.median !== n
       { label: course.code, href: courseUrl(course.code) },
       { label: professor.name },
     ]}>
+    {/* LookupPage has three places to fill: heading, numbers (the left column on a desktop), and
+        lists (the right column). Anything outside them goes below both. */}
     <Fragment slot="heading">
       <h1 class="text-3xl font-bold">
-        <a href={courseUrl(course.code)} class="text-orange-400 hover:text-orange-300 hover:underline">{course.code}</a> · {course.title}
+        <a
+          href={courseUrl(course.code)}
+          class="text-orange-400 hover:text-orange-300 hover:underline">
+          {course.code}
+        </a>{" "}
+        · {course.title}
       </h1>
       <p class="text-zinc-400">
-        with <a href={professorUrl(professor.name)} class="text-orange-400 hover:text-orange-300 hover:underline">{professor.name}</a>
+        with{" "}
+        <a
+          href={professorUrl(professor.name)}
+          class="text-orange-400 hover:text-orange-300 hover:underline">
+          {professor.name}
+        </a>
       </p>
     </Fragment>
 
@@ -87,12 +142,12 @@ const everyoneElse = wholeCourse.teachers.length > 1 && wholeCourse.median !== n
         rmp={professor.rmp}
         offerings={course.offerings}
         medianLabel={`Median Grade in ${course.code}`}
-        medianNote={everyoneElse ? `Every professor: ${wholeCourse.median}` : undefined}
+        medianNote={showsCourseMedian ? `Every professor: ${wholeCourse.median}` : undefined}
       />
       <Rates rates={ratesOf(grades)} />
 
       <Section title="Latest syllabus">
-        <LatestSyllabus offering={course.offerings.find((offering) => offering.syllabi.length > 0)} />
+        <LatestSyllabus offering={latestWithSyllabus} />
       </Section>
 
       <Section title={`Grades in ${course.code}`}>
@@ -107,12 +162,18 @@ const everyoneElse = wholeCourse.teachers.length > 1 && wholeCourse.median !== n
             <div class="flex items-start justify-between gap-3">
               <div class="flex flex-col">
                 <span class="font-medium">{offering.semester}</span>
-                {otherTitles.length > 0 && <span class="text-sm text-zinc-400">{otherTitles.join(" · ")}</span>}
+                {otherTitles.length > 0 && (
+                  <span class="text-sm text-zinc-400">{otherTitles.join(" · ")}</span>
+                )}
               </div>
               <div class="flex flex-col items-end text-sm">
                 <span>{median === null ? "No grades yet" : `Median ${median}`}</span>
-                {gradeCount > 0 && <span class="text-zinc-400">{formatCount(gradeCount, "grade")}</span>}
-                {bluebook.sectionCount > 0 && <span class="text-zinc-400">{formatRating("Bluebook", bluebook.instructor)}</span>}
+                {gradeCount > 0 && (
+                  <span class="text-zinc-400">{formatCount(gradeCount, "grade")}</span>
+                )}
+                {bluebook.sectionCount > 0 && (
+                  <span class="text-zinc-400">{formatRating("Bluebook", bluebook.instructor)}</span>
+                )}
               </div>
             </div>
             <SyllabusLinks syllabi={offering.syllabi} />
@@ -126,10 +187,14 @@ const everyoneElse = wholeCourse.teachers.length > 1 && wholeCourse.median !== n
     </Fragment>
 
     <div class="flex flex-col items-start gap-1">
-      <a href={courseUrl(course.code)} class="text-orange-400 hover:text-orange-300 hover:underline">
+      <a
+        href={courseUrl(course.code)}
+        class="text-orange-400 hover:text-orange-300 hover:underline">
         Compare every professor who teaches {course.code}
       </a>
-      <a href={professorUrl(professor.name)} class="text-orange-400 hover:text-orange-300 hover:underline">
+      <a
+        href={professorUrl(professor.name)}
+        class="text-orange-400 hover:text-orange-300 hover:underline">
         See all of {professor.name}'s classes
       </a>
     </div>

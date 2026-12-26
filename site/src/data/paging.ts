@@ -1,4 +1,4 @@
-// Long lists (every professor, every subject, a subject's courses) show this many at a time.
+// Long lists (every professor, a subject's courses) show this many at a time.
 // See components/Pager.astro for how.
 export const PAGE_SIZE = 50;
 

@@ -1,0 +1,146 @@
+---
+// One course, with a bar for each professor who teaches it: how their students' grades split
+// between A, B, C, D, F and W. The home page shows it for Introduction to
+// American Politics.
+import { classUrl, courseUrl } from "../data/addresses.ts";
+import { loadCatalog } from "../data/catalog.ts";
+import {
+  FINISHED_OR_WITHDREW,
+  countStudents,
+  formatStudentPercent,
+  gradeShares,
+  gradesOf,
+} from "../data/shared.ts";
+
+type Props = {
+  courseCode: string; // "POL 1013"
+};
+
+// A professor with only a few students can land anywhere by chance, so they are left out.
+const FEWEST_GRADES = 100;
+// A letter's percent is written on its part of the bar when the part is at least this wide.
+const ROOM_FOR_A_LABEL = 5;
+
+const { courseCode } = Astro.props;
+// The "!" says the course is always there. The build stops here if it ever isn't.
+const course = loadCatalog().courses.get(courseCode)!;
+
+const rows = course.teachers
+  .map(({ professor, course: taught }) => ({
+    name: professor.name,
+    grades: gradesOf(taught.offerings),
+  }))
+  .filter(({ grades }) => countStudents(grades, FINISHED_OR_WITHDREW) >= FEWEST_GRADES)
+  // One share for each of A, B, C, D, F and W: [{ label: "A", percent: 41.2 }, ...]
+  .map(({ name, grades }) => ({ name, shares: gradeShares(grades) }))
+  // Most A's first. shares[0] is the A's.
+  .sort((first, second) => second.shares[0].percent - first.shares[0].percent);
+
+type Shares = (typeof rows)[number]["shares"];
+
+const everyone = gradeShares(course.grades);
+const percents = (shares: Shares) => shares.map((share) => formatStudentPercent(share.percent));
+const inWords = (shares: Shares) =>
+  shares.map((share) => `${share.label} ${formatStudentPercent(share.percent)}`).join(", ");
+
+// Each part's color is in styles/global.css: orange for A and B, blue for D and F, gray for C, and
+// only an outline for W, because a W isn't a grade.
+---
+
+<section class="flex flex-col gap-5" data-grade-comparison>
+  <div class="flex flex-col gap-x-10 gap-y-4 lg:flex-row lg:items-end lg:justify-between">
+    <div class="flex flex-col gap-1">
+      <h2 class="text-2xl font-semibold tracking-tight text-balance">
+        Compare how {rows.length} professors graded {course.name}
+      </h2>
+      <p class="text-zinc-400">
+        {courseCode}, everyone with at least {FEWEST_GRADES} grades, most A's first.
+      </p>
+    </div>
+
+    {/* The key to the colors. Pointing at a professor puts their numbers in it. Screen readers get
+        the same numbers from each professor's link, so this is hidden from them. */}
+    <div aria-hidden="true" class="flex shrink-0 flex-col gap-1.5 lg:items-end">
+      <p class="text-sm text-zinc-400" data-key-name data-everyone={`Everyone in ${courseCode}`}>
+        Everyone in {courseCode}
+      </p>
+      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
+        {everyone.map((share) => (
+          <li class="flex items-center gap-1.5">
+            <span class="grade-part size-3 rounded-[2px]" data-grade={share.label} />
+            <span class="font-semibold">{share.label}</span>
+            <span
+              class="min-w-8 text-zinc-300"
+              data-key-percent={formatStudentPercent(share.percent)}>
+              {formatStudentPercent(share.percent)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+
+  <ol class="flex flex-col gap-3 sm:gap-0">
+    {rows.map((row, number) => (
+      <li>
+        <a
+          href={classUrl(row.name, courseCode)}
+          data-name={row.name}
+          data-percents={percents(row.shares).join(" ")}
+          class="group grid items-center gap-x-4 gap-y-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:grid-cols-[11rem_1fr] sm:py-1">
+          <span class="group-hover:text-orange-400 group-hover:underline">{row.name}</span>
+          <span class="sr-only">{inWords(row.shares)}</span>
+          <span
+            aria-hidden="true"
+            class="grade-bar flex h-9 gap-0.5 text-sm font-semibold tabular-nums"
+            style={`--row: ${number}`}>
+            {row.shares.map(
+              (share) =>
+                share.percent > 0 && (
+                  <span
+                    class="grade-part flex items-center overflow-hidden"
+                    data-grade={share.label}
+                    style={`width: ${share.percent}%`}>
+                    {share.percent >= ROOM_FOR_A_LABEL && (
+                      <span class="grade-percent">{formatStudentPercent(share.percent)}</span>
+                    )}
+                  </span>
+                ),
+            )}
+          </span>
+        </a>
+      </li>
+    ))}
+  </ol>
+
+  <p class="text-zinc-400">
+    <a href={courseUrl(courseCode)} class="text-orange-400 hover:text-orange-300 hover:underline">
+      Everyone who has taught {courseCode}
+    </a>
+  </p>
+</section>
+
+<script is:inline>
+  (() => {
+    const chart = document.querySelector("[data-grade-comparison]");
+    const keyName = chart.querySelector("[data-key-name]");
+    const keyPercents = [...chart.querySelectorAll("[data-key-percent]")];
+
+    function showEveryone() {
+      keyName.textContent = keyName.dataset.everyone;
+      for (const percent of keyPercents) percent.textContent = percent.dataset.keyPercent;
+    }
+
+    for (const row of chart.querySelectorAll("[data-percents]")) {
+      const show = () => {
+        keyName.textContent = row.dataset.name;
+        const percents = row.dataset.percents.split(" ");
+        keyPercents.forEach((percent, index) => (percent.textContent = percents[index]));
+      };
+      row.addEventListener("pointerenter", show);
+      row.addEventListener("focus", show);
+      row.addEventListener("pointerleave", showEveryone);
+      row.addEventListener("blur", showEveryone);
+    }
+  })();
+</script>

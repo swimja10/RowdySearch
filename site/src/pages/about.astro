@@ -21,21 +21,33 @@ const { totals } = loadData();
 
     <h2>What it shows</h2>
     <ul>
-      <li><strong>Grade distributions.</strong> How many students got each grade in every section, from UTSA's own records.</li>
-      <li><strong>Bluebook evaluations.</strong> UTSA's end-of-semester ratings of the instructor and the course, out of 5.</li>
-      <li><strong>Rate My Professors.</strong> The rating, difficulty, would-take-again percentage, and recent reviews.</li>
-      <li><strong>Syllabi.</strong> Links to each section's syllabus on Simple Syllabus.</li>
+      <li>
+        <strong>Grade distributions.</strong> How many students got each grade in every section,
+        from UTSA's own records.
+      </li>
+      <li>
+        <strong>Bluebook evaluations.</strong> UTSA's end-of-semester ratings of the instructor and
+        the course, out of 5.
+      </li>
+      <li>
+        <strong>Rate My Professors.</strong> The rating, difficulty, would-take-again percentage,
+        and recent reviews.
+      </li>
+      <li>
+        <strong>Syllabi.</strong> Links to each section's syllabus on Simple Syllabus.
+      </li>
     </ul>
     <p>
-      It covers {totals.professors.toLocaleString("en-US")} professors and {totals.courses.toLocaleString("en-US")} courses.{" "}
+      It covers {totals.professors.toLocaleString("en-US")} professors and{" "}
+      {totals.courses.toLocaleString("en-US")} courses.{" "}
       <a href="/data/">Where the data comes from</a>
     </p>
 
     <h2>Why it exists</h2>
     <p>
-      Picking a class means spending months with its professor. Before registering, students look the
-      professor up on Rate My Professors, then find the syllabus, then go looking for grade data,
-      which UTSA does not publish. RowdySearch puts all of it in one search.
+      Picking a class means spending months with its professor. Before registering, students look
+      the professor up on Rate My Professors, then find the syllabus, then go looking for grade
+      data, which UTSA does not publish. RowdySearch puts all of it in one search.
     </p>
     <p>
       The grade data is the part that matters most. It shows whether a professor is hard or the

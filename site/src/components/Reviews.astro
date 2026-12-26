@@ -14,7 +14,9 @@ const { reviews } = Astro.props;
   <ul class="flex flex-col gap-2">
     {reviews.map((review) => (
       <li class="flex flex-col gap-1 rounded-xl bg-zinc-800 p-3 text-sm text-zinc-300">
-        {review.course !== "" && <span class="text-xs font-medium text-zinc-500">{review.course}</span>}
+        {review.course !== "" && (
+          <span class="text-xs font-medium text-zinc-500">{review.course}</span>
+        )}
         <span>“{review.comment}”</span>
       </li>
     ))}
