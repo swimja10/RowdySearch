@@ -24,7 +24,8 @@ from collectors.common_format import save
 from collectors.must_find import must_find
 
 BASE_UTSA_URL = "https://catalog.utsa.edu"
-# the catalog has two parts, and each part has its own menu of colleges
+# the catalog has two parts, and each part has its own menu of colleges.
+# undergraduate has to stay first: professors.py needs its names before the graduate ones
 LEVELS = ["undergraduate", "graduate"]
 # A menu entry with one of these words in it is read as a college. First Year
 # Experience is not called a college, but it has courses of its own (CSS and UPM).

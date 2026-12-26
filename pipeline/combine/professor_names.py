@@ -45,6 +45,7 @@ def match_key(name: str) -> MatchKey | None:
     """
     # Rate My Professors and the faculty pages can have a curly apostrophe: "Adam O’Riordan".
     straight = name.replace("’", "'")
+    # Takes the accents off. NFKD turns "é" into "e" and a separate accent, and ASCII drops the accent.
     plain = (
         unicodedata.normalize("NFKD", straight)
         .encode("ascii", "ignore")

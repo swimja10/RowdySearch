@@ -51,6 +51,7 @@ OTHER_NAMES: dict[str, list[str]] = {
     "Jeralynn Cossman": ["Lynne Cossman"],
     "Jesse Michael Denton": ["J. Michael Denton", "Michael Denton"],
     "Krystel Castillo Villar": ["Krystel K. Castillo"],
+    # The directory has no comma before this degree, so MAUD is read as part of the name.
     "Paola Aguirre Serrano": ["Paola Aguirre Serrano MAUD"],
     "Peter Roming": ["Pete Roming"],
     "Sandra Cardona-Bedoya": ["Sandra Cardona"],
@@ -84,8 +85,9 @@ ONE_PERSON = {
 # Then the name comes out of here.
 TWO_PEOPLE: set[str] = set()
 
-# Looked at, and the name is one professor. same_name_report.md leaves these out.
+# Looked at, and there is nothing to split. same_name_report.md leaves these out.
 CHECKED_NAMES = {
+    # One professor each.
     "Abelardo Ramirez-Hernandez",
     "Andres Romero-Sanchez",
     "Annette Portillo",
@@ -123,7 +125,7 @@ CHECKED_NAMES = {
     "Sarah Serpas",
     "Susan Dill",
     "Uchenna Emenaha",
-    # Two people, and they have two names already.
+    # Two people, but the sources already have them under two names.
     "Carlos Montoya Rodriguez",
     "Carlos Rodriguez",
 }

@@ -50,6 +50,7 @@ def stands_for(short: str, long: str) -> bool:
         return False
     if long.startswith(short):
         return True
+    # `in` uses up `letters` as it looks, so each letter has to come after the one before it.
     letters = iter(long)
     return (
         len(short) >= 3

@@ -8,7 +8,8 @@ MOVED or KEPT, and run it again.
 # Whole subjects that got a new name. The number stays the same: IS 5143 is now ISC 5143.
 RENAMED_SUBJECTS = {"IS": "ISC"}
 
-# Old code -> what it is now. It's a list because one course can become two.
+# Old code -> what it is now. It's a list because one course can become two. Then its
+# sections are listed under both. If each section belongs to only one of them, it goes in KEPT.
 MOVED = {
     # Two courses now, and both of them say "Formerly" this one.
     "EE 3463": ["CPE 2583", "EE 2583"],

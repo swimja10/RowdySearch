@@ -103,7 +103,7 @@ def read_spreadsheet(df: pd.DataFrame, term: str, professors: Professors) -> Non
     #   A, B+, ...           one row per grade, with how many students got it
     #   TOTALS by Subj/Crse  the section's total, despite the name. It ends the section.
     # SUB/CRS, the course code, comes once, above all of that course's sections.
-    for label, value, name, professor in df.itertuples(index=False, name=None):
+    for label, value, course_title, professor in df.itertuples(index=False, name=None):
         # The spreadsheet names a college and a department once, above all of their sections.
         if label == "COLL":
             college = tidy(value)
@@ -114,7 +114,7 @@ def read_spreadsheet(df: pd.DataFrame, term: str, professors: Professors) -> Non
         elif label == "SEC":
             section = value
         elif label == "CRN":
-            title = tidy(name)
+            title = tidy(course_title)
             professor_name = professor
             grades = {}
         elif label == "TOTALS by Subj/Crse":
@@ -163,6 +163,4 @@ def collect_grades() -> None:
 
 
 if __name__ == "__main__":
-    start = time.perf_counter()
     collect_grades()
-    print(f"Took {time.perf_counter() - start:.1f}s")

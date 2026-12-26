@@ -177,6 +177,7 @@ def click_past_courses(
     # the button isn't there when the search finds nobody
     if is_chosen(page, WHICH_COURSES, "PAST") is not False:
         return page
+    # "$2" is the PAST button. The others are CURRENT ($0), ALL ($1) and FUTURE ($3)
     return click(session, page, WHICH_COURSES + "$2", {WHICH_COURSES: "PAST"})
 
 

@@ -19,6 +19,9 @@ It also writes data/same_name_report.md, the names that may be two professors (s
 It matches each professor to their entry in the college directories and on the faculty pages (see
 match_people.py). That gives combined_data.json their college, department and titles. The ones it
 isn't sure about are in data/unsure_matches.md.
+
+The syllabi whose emails it still needs are in data/syllabi_to_read.json. collectors/syllabus_emails.py
+reads those, and then this has to run again.
 """
 
 import json
@@ -98,17 +101,26 @@ def combine_data() -> None:
 
     kept, removed = unlisted_courses(professors, courses)
     all_courses = courses | kept
-    listed = without_courses(professors, removed)
-    check_courses_listed(listed, all_courses)
-    listed, catalog_titles = with_catalog_titles(listed, all_courses)
+    # The professors as combined_data.json has them. professors.json is already written.
+    combined_professors = without_courses(professors, removed)
+    check_courses_listed(combined_professors, all_courses)
+    combined_professors, catalog_titles = with_catalog_titles(
+        combined_professors, all_courses
+    )
 
-    matcher = Matcher(listed, combiner.names, all_courses, syllabus_emails)
+    matcher = Matcher(combined_professors, combiner.names, all_courses, syllabus_emails)
     matches = matcher.match(
         directory_people(load_collected("directory_data.json")), faculty_people(catalog)
     )
     # Only the college, department and titles come from the matches. Emails stay out of the file.
-    listed, unknown = with_homes_and_titles(listed, matches, catalog_places(catalog))
-    combined = {"colleges": colleges, "courses": all_courses, "professors": listed}
+    combined_professors, unknown = with_homes_and_titles(
+        combined_professors, matches, catalog_places(catalog)
+    )
+    combined = {
+        "colleges": colleges,
+        "courses": all_courses,
+        "professors": combined_professors,
+    }
     with open(COMBINED_FILE, "w", encoding="utf-8") as file:
         json.dump(combined, file, separators=(",", ":"), ensure_ascii=False)
     same_names = write_report(REPORT_FILE, grades, bluebook, syllabi, splits)
@@ -119,7 +131,7 @@ def combine_data() -> None:
         courses,
         kept=len(kept),
         removed=len(removed),
-        professors_removed=len(professors) - len(listed),
+        professors_removed=len(professors) - len(combined_professors),
         catalog_titles=catalog_titles,
     )
 
@@ -128,7 +140,7 @@ def combine_data() -> None:
         json.dump(matches.to_read, file)
     unsure = write_unsure_report(UNSURE_FILE, matches.unsure, matcher)
     print_matches(matches, unsure)
-    print_homes(listed, unknown)
+    print_homes(combined_professors, unknown)
     print(f"Took {time.perf_counter() - start:.1f}s")
 
 

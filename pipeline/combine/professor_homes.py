@@ -93,16 +93,13 @@ def with_homes_and_titles(
     for name, professor in professors.items():
         directory = matches.directory.get(name, [])
         faculty = matches.faculty.get(name, [])
+        directory_places = [
+            place for each in directory for place in each.departments + each.colleges
+        ]
+        faculty_places = [place for each in faculty for place in each.departments]
+        graded_places = [professor["department"]] if professor["department"] else []
         home = professor_home(
-            homes(
-                [
-                    place
-                    for each in directory
-                    for place in each.departments + each.colleges
-                ]
-            ),
-            homes([place for each in faculty for place in each.departments]),
-            homes([professor["department"]] if professor["department"] else []),
+            homes(directory_places), homes(faculty_places), homes(graded_places)
         )
         output[name] = {
             "college": home["college"] if home else None,

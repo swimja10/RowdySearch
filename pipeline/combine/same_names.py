@@ -164,6 +164,7 @@ def syllabus_instructors_by_match_key(
 ) -> defaultdict[MatchKey | None, list[SyllabusInstructor]]:
     grouped = defaultdict(list)
     for instructor_id, info in syllabi.items():
+        # Only Simple Syllabus lists a cross-listed class as one course: "BIO/ES 3273/3213".
         subjects = sorted(
             {
                 subject

@@ -337,7 +337,7 @@ class Combiner:
                 section["courseEvaluation"] = evaluated["courseEvaluation"]
                 self.count_title(code, course["title"], "bluebook")
 
-    def professor_on(
+    def known_professor(
         self, instructor: dict[str, Any], people: dict[SectionKey, list[str]]
     ) -> str | None:
         """The professor somebody on Simple Syllabus already is here, even by another name: "Dan
@@ -359,7 +359,7 @@ class Combiner:
         course: str,
     ) -> set[str]:
         """The courses somebody on Simple Syllabus has taught. Empty when nobody here has their name."""
-        professor = self.professor_on(instructor, people)
+        professor = self.known_professor(instructor, people)
         if professor is None:
             if match_key(instructor["name"]) not in self.names:
                 return set()
@@ -436,7 +436,7 @@ class Combiner:
 
         for person_id, instructor in syllabi.items():
             rows = syllabus_rows(instructor)
-            professor = self.professor_on(instructor, people)
+            professor = self.known_professor(instructor, people)
 
             for key, title, syllabus_code in rows:
                 self.count_title(key.course, title, "syllabus")
@@ -445,7 +445,7 @@ class Combiner:
                     if key.term in graded_terms:
                         continue
                     # Somebody else on this syllabus teaches it.
-                    if teachers.get(key, person_id) != person_id:
+                    if key in teachers and teachers[key] != person_id:
                         continue
                     # Every row is the same instructor, so the first professor found is kept.
                     professor = professor or self.find_professor(

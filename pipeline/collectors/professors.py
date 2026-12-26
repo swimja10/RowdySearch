@@ -143,7 +143,7 @@ def collect_professors() -> None:
                     education = None
 
                 # the graduate page is the older one, so a person the undergraduate page
-                # lists stays where that page put them
+                # lists stays where that page put them. This needs undergraduate first in LEVELS
                 if level == "graduate" and name in undergraduate_professor_names:
                     continue
                 if level == "undergraduate":

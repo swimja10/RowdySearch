@@ -44,8 +44,9 @@ COMMON_WORDS = {
     "school",
     "science",
     "sciences",
+    "studies",
+    "the",
 }
-COMMON_WORDS |= {"studies", "the"}
 
 # Syllabus code -> the emails on that syllabus. Empty when it has none.
 SyllabusEmails = dict[str, list[str]]
@@ -111,6 +112,7 @@ def department_words(name: str) -> set[str]:
 def name_words(name: str) -> set[str]:
     """The words of a name without its degrees and initials: "Kumar Thummapudi, Ph.D." ->
     {"kumar", "thummapudi"}."""
+    # Takes the accents off, like match_key.
     plain = unicodedata.normalize("NFKD", name.split(",")[0]).encode("ascii", "ignore")
     return set(re.findall(r"[a-z]{3,}", plain.decode().lower()))
 
@@ -260,6 +262,8 @@ class Matcher:
     def set_aside_shared(self) -> None:
         """Takes back the professors that two people matched. The directory has somebody twice, or
         it's a name two people share."""
+        # A name in TWO_PEOPLE is always taken back, even if only one person matched it. A person
+        # already settled it, so it isn't added to `unsure`.
         for name in sorted(set(self.matched) | TWO_PEOPLE):
             if name not in TWO_PEOPLE and (
                 len(self.matched[name]) == 1 or name in ONE_PERSON
@@ -326,7 +330,7 @@ class Matcher:
         page_counts = self.match_faculty_pages(faculty)
 
         # Somebody can be matched to two professors, and counts once.
-        in_both = {id(person) for people in self.matched.values() for person in people}
+        matched_ids = {id(person) for people in self.matched.values() for person in people}
         return Matches(
             directory=dict(self.matched),
             faculty=dict(self.pages),
@@ -334,9 +338,9 @@ class Matcher:
             to_read=sorted(set(self.to_read)),
             counts={
                 "directory": {
-                    "matched": len(in_both),
+                    "matched": len(matched_ids),
                     "unsure": self.undecided,
-                    "nobody": len(directory) - len(in_both) - self.undecided,
+                    "nobody": len(directory) - len(matched_ids) - self.undecided,
                 },
                 "faculty pages": page_counts,
             },
