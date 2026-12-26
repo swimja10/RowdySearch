@@ -1,47 +1,57 @@
 // The RowdySearch sidebar on top of a web page, and the "RowdySearch" tab that opens it.
-//
-// The sidebar lives in an iframe so the site's CSS can't break our Tailwind styles,
-// and our styles can't break the site. Tailwind classes don't exist on these pages,
-// so the tab is styled by hand here.
-import type { Section, SidebarMessage, ToolbarMessage } from "../page.ts";
+// The sidebar lives in an iframe so the site's CSS can't break our Tailwind styles, and ours can't
+// break the site. Tailwind classes don't exist on these pages, so the tab is styled by hand here.
+import type { CourseSection, SidebarMessage, ToolbarMessage } from "../page.ts";
 import { TAB_CLASS } from "./pageStyles.ts";
 
+// The address of the sidebar's React app inside the extension
+// (chrome-extension://.../dist/index.html). "web_accessible_resources" in manifest.json is what
+// lets a web page load it.
 const SIDEBAR_URL = chrome.runtime.getURL("dist/index.html");
-const SIDEBAR_WIDTH = "420px";
+const SIDEBAR_WIDTH = "420px"; // only set here: the app inside measures its own width
 const SIDEBAR_SHADOW = "-4px 0 16px rgba(0, 0, 0, 0.4)";
 // The sidebar's own dark background (Tailwind's zinc-900), on the iframe too, so the page never
 // shows through it, even before the sidebar has loaded.
 const SIDEBAR_BACKGROUND = "#18181b";
-const ON_TOP_OF_EVERYTHING = "2147483647";
+const ON_TOP_OF_EVERYTHING = "2147483647"; // the highest z-index a browser allows
 const TAB_TITLE = "RowdySearch";
 
+// Made as soon as this file is imported. addSidebar() puts them on the page.
 const sidebar = createSidebar();
 const sidebarTab = createSidebarTab();
 
 export function addSidebar() {
   sidebarTab.addEventListener("click", toggleSidebar);
+  // Our iframe posts window messages. background.ts isn't on the page, so it uses Chrome's own
+  // messages.
   window.addEventListener("message", handleSidebarMessage);
   chrome.runtime.onMessage.addListener(handleToolbarMessage);
   document.body.append(sidebar, sidebarTab);
 }
 
-// Opens the sidebar on whatever page it was on (the home page the first time).
+// Opens the sidebar on whatever it was showing (its home page the first time).
 export function openSidebar() {
-  if (sidebar.src === "") sidebar.src = SIDEBAR_URL;
+  loadSidebarIfNeeded();
   setSidebarOpen(true);
 }
 
 // Opens the sidebar straight to one section's professor and class.
-export function showInSidebar(section: Section) {
-  // The sidebar reads the section from the part of its address after "#".
+export function showInSidebar(section: CourseSection) {
+  // The sidebar reads the section from the part of its address after "#"
+  // (context/LookupProvider.tsx), which works whether or not it has loaded yet. Changing only that
+  // part doesn't load it again.
   sidebar.src = `${SIDEBAR_URL}#${encodeURIComponent(JSON.stringify(section))}`;
   setSidebarOpen(true);
 }
 
 function toggleSidebar() {
-  // The sidebar loads every professor's data, so it isn't loaded until it's first opened.
-  if (sidebar.src === "") sidebar.src = SIDEBAR_URL;
+  loadSidebarIfNeeded();
   setSidebarOpen(sidebar.style.display === "none");
+}
+
+// The sidebar loads every professor's data, so it isn't loaded until it's first opened.
+function loadSidebarIfNeeded() {
+  if (sidebar.src === "") sidebar.src = SIDEBAR_URL;
 }
 
 function setSidebarOpen(isOpen: boolean) {
@@ -50,28 +60,39 @@ function setSidebarOpen(isOpen: boolean) {
   sidebarTab.textContent = isOpen ? "Close" : TAB_TITLE;
 }
 
-// The sidebar asks to cover the whole screen for Analytical Mode, to shrink back, or to close
-// (see utils/hostPage.ts). Only messages from our own sidebar count.
+// The sidebar (utils/hostPage.ts) asks for the whole screen for Analytical Mode, to shrink back,
+// or to close.
 function handleSidebarMessage(event: MessageEvent<SidebarMessage>) {
+  // Any script or iframe on the page can post to this window. Only our iframe's window
+  // (contentWindow) counts.
   if (event.source !== sidebar.contentWindow) return;
 
+  // "?." because other code inside our iframe (a library) could post anything, even nothing.
   const message = event.data;
-  if (message?.rowdySearch === "fullScreen") setFullScreen(message.isFullScreen);
+  if (message?.rowdySearch === "fullScreen") setSidebarFullScreen(message.isFullScreen);
   if (message?.rowdySearch === "close") setSidebarOpen(false);
 }
 
 // Clicking RowdySearch's icon in Chrome's toolbar opens or closes the sidebar (see background.ts).
-function handleToolbarMessage(message: ToolbarMessage, _sender: unknown, sendResponse: (reply: string) => void) {
+// Chrome always passes these three things. We have no use for the sender.
+function handleToolbarMessage(
+  message: ToolbarMessage,
+  _sender: unknown,
+  sendResponse: (reply: string) => void,
+) {
   if (message !== "toggleSidebar") return;
 
   toggleSidebar();
-  // Answering tells the toolbar this page already has the sidebar, so it doesn't add another.
+  // background.ts is waiting for an answer. The answer's text isn't used.
   sendResponse("done");
 }
 
-function setFullScreen(isFullScreen: boolean) {
+// The iframe jumps to the full width of the screen at once. Inside it, Analytical Mode then grows
+// its own panel from the sidebar's width to the whole screen (see slideIn in AnalyticsMode.tsx).
+function setSidebarFullScreen(isFullScreen: boolean) {
   sidebar.style.width = isFullScreen ? "100vw" : SIDEBAR_WIDTH;
-  // Analytical Mode draws its own panel, and the page shows through around it while it grows.
+  // While it covers the screen the iframe is see-through, so the page shows around the panel as it
+  // grows.
   sidebar.style.boxShadow = isFullScreen ? "none" : SIDEBAR_SHADOW;
   sidebar.style.background = isFullScreen ? "transparent" : SIDEBAR_BACKGROUND;
   sidebarTab.style.display = isFullScreen ? "none" : "block";

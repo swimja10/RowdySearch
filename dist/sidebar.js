@@ -106,7 +106,8 @@ var ErrorBoundary = class extends import_react.Component {
 		return { failed: true };
 	}
 	static getDerivedStateFromProps(props, state) {
-		return props.resetKey === state.resetKey ? null : {
+		if (props.resetKey === state.resetKey) return null;
+		return {
 			failed: false,
 			resetKey: props.resetKey
 		};
@@ -121,23 +122,24 @@ var ErrorBoundary = class extends import_react.Component {
 };
 //#endregion
 //#region src/utils/hostPage.ts
-var isOnAPage = window.parent !== window;
-function setFullScreen(isFullScreen) {
+var isOnAWebPage = window.parent !== window;
+var GIVE_UP_AFTER_MS$1 = 500;
+function askPageForFullScreen(isFullScreen) {
 	document.body.classList.toggle("see-through", isFullScreen);
-	if (!isOnAPage) return Promise.resolve();
+	if (!isOnAWebPage) return Promise.resolve();
 	return new Promise((resolve) => {
 		window.addEventListener("resize", () => resolve(), { once: true });
-		setTimeout(resolve, 500);
-		tellPage({
+		setTimeout(resolve, GIVE_UP_AFTER_MS$1);
+		tellWebPage({
 			rowdySearch: "fullScreen",
 			isFullScreen
 		});
 	});
 }
 function closeSidebar() {
-	if (isOnAPage) tellPage({ rowdySearch: "close" });
+	if (isOnAWebPage) tellWebPage({ rowdySearch: "close" });
 }
-function tellPage(message) {
+function tellWebPage(message) {
 	window.parent.postMessage(message, "*");
 }
 //#endregion
@@ -240,7 +242,7 @@ function CrashScreen(t0) {
 	return t2;
 }
 function _temp$19() {
-	setFullScreen(false);
+	askPageForFullScreen(false);
 }
 //#endregion
 //#region src/components/Section.tsx
@@ -293,7 +295,7 @@ var RIGHT_CIRCLE = {
 	cy: 16,
 	r: 12.5
 };
-var STRIPE_HEIGHTS = [
+var STRIPE_MIDDLES = [
 	8,
 	12,
 	16,
@@ -343,7 +345,7 @@ function VennIcon(t0) {
 	const t5 = `url(#${overlapId})`;
 	let t6;
 	if ($[5] === Symbol.for("react.memo_cache_sentinel")) {
-		t6 = STRIPE_HEIGHTS.map(_temp$17);
+		t6 = STRIPE_MIDDLES.map(_temp$17);
 		$[5] = t6;
 	} else t6 = $[5];
 	let t7;
@@ -420,14 +422,14 @@ function VennIcon(t0) {
 	} else t13 = $[20];
 	return t13;
 }
-function _temp$17(y) {
+function _temp$17(middle) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
 		x: "0",
-		y: y - 1,
+		y: middle - 1,
 		width: "48",
 		height: "2",
 		fill: "black"
-	}, y);
+	}, middle);
 }
 //#endregion
 //#region src/components/analytics/SeriesName.tsx
@@ -444,10 +446,10 @@ function SeriesName(t0) {
 		$[1] = t1;
 	} else t1 = $[1];
 	let t2;
-	if ($[2] !== onOpen || $[3] !== series.subject) {
-		t2 = () => onOpen(series.subject);
+	if ($[2] !== onOpen || $[3] !== series.item) {
+		t2 = () => onOpen(series.item);
 		$[2] = onOpen;
-		$[3] = series.subject;
+		$[3] = series.item;
 		$[4] = t2;
 	} else t2 = $[4];
 	let t3;
@@ -472,285 +474,6 @@ function SeriesName(t0) {
 		$[10] = t4;
 	} else t4 = $[10];
 	return t4;
-}
-//#endregion
-//#region src/utils/semesters.ts
-var SEASON_ORDER = {
-	Spring: 1,
-	Summer: 2,
-	Fall: 3
-};
-function semesterRank(semester) {
-	const [season, year] = semester.split(" ");
-	return Number(year) * 10 + SEASON_ORDER[season];
-}
-//#endregion
-//#region src/searcher.ts
-var MIN_PREFIX = 3;
-var MIN_NAME_PREFIX = 4;
-var MIN_ABBREVIATION = 4;
-var LITTLE_WORDS = /* @__PURE__ */ new Set([
-	"a",
-	"an",
-	"and",
-	"at",
-	"for",
-	"in",
-	"of",
-	"on",
-	"the",
-	"to",
-	"with"
-]);
-var ROMAN_NUMERALS = [
-	"i",
-	"ii",
-	"iii",
-	"iv",
-	"v",
-	"vi",
-	"vii",
-	"viii",
-	"ix",
-	"x"
-];
-var SHORTHAND = /* @__PURE__ */ new Map([
-	["us", ["united", "states"]],
-	["ai", ["artificial", "intelligence"]],
-	["ml", ["machine", "learning"]],
-	["oop", [
-		"object",
-		"oriented",
-		"programming"
-	]],
-	["os", ["operating", "systems"]],
-	["stats", ["statistics"]],
-	["orgo", ["organic", "chemistry"]],
-	["govt", ["government"]],
-	["eq", ["equations"]]
-]);
-var NO_MATCH = {
-	quality: 0,
-	isGuess: true
-};
-var FOUND = {
-	quality: 1,
-	isGuess: false
-};
-var GUESSED_WORD_WEIGHT = .25;
-function buildSearchIndex(professors) {
-	const entries = buildEntries(professors);
-	return {
-		entriesByNameWord: indexByWord(entries, (entry) => entry.nameWords),
-		entriesByCourseWord: indexByWord(entries, (entry) => entry.courseWords),
-		subjectCodes: new Set(entries.map((entry) => wordsOf(entry.course)[0])),
-		entryCount: entries.length
-	};
-}
-function search(index, query) {
-	const queryWords = searchWordsOf(query);
-	const matches = matchesPerEntry(index, queryWords);
-	const matchesAWord = (entryMatches) => entryMatches.some((match, wordNumber) => match.quality > 0 && !isSmallNumber(queryWords[wordNumber]));
-	if (!queryWords.every(isSmallNumber) && ![...matches.values()].some(matchesAWord)) return [];
-	const weights = queryWords.map((queryWord, wordNumber) => rarity(index, matches, wordNumber) * (isSmallNumber(queryWord) ? .5 : 1));
-	const wordsMatched = (entryMatches) => entryMatches.filter((match) => match.quality > 0).length;
-	const mostWordsMatched = Math.max(0, ...[...matches.values()].map(wordsMatched));
-	return [...matches].filter(([, entryMatches]) => wordsMatched(entryMatches) === mostWordsMatched).map(([entry, entryMatches]) => ({
-		entry,
-		score: weightedAverage(entryMatches.map((match) => match.quality), weights),
-		wordsFound: entryMatches.filter((match) => match.quality > 0 && !match.isGuess).length,
-		titleDistance: titleDistance(entry.title, query)
-	})).sort((first, second) => second.score - first.score || second.wordsFound - first.wordsFound || second.entry.lastTaught - first.entry.lastTaught || first.titleDistance - second.titleDistance).map(({ entry, score }) => ({
-		professor: entry.professor,
-		course: entry.course,
-		score
-	}));
-}
-function sharesAWord(query, courseText) {
-	return searchWordsOf(query).some((queryWord) => isInCourseText(queryWord, courseText));
-}
-function sharesEveryWord(query, courseText) {
-	return searchWordsOf(query).every((queryWord) => isInCourseText(queryWord, courseText));
-}
-function titleDistance(title, query) {
-	const queryWords = searchWordsOf(query).flatMap((queryWord) => [queryWord, ...SHORTHAND.get(queryWord) ?? []]);
-	const wordDistance = (titleWord) => {
-		if (queryWords.some((queryWord) => queryWord === titleWord || isStartOf(queryWord, titleWord, MIN_PREFIX))) return 0;
-		const abbreviated = queryWords.find((queryWord) => titleWord.length >= MIN_PREFIX && queryWord.startsWith(titleWord));
-		if (abbreviated !== void 0) return 1 - titleWord.length / abbreviated.length;
-		if (queryWords.some((queryWord) => isTypoOf(queryWord, titleWord))) return .5;
-		return isSmallNumber(titleWord) ? 1 + (Number(titleWord) - 1) / 10 : 1;
-	};
-	return searchWordsOf(title).reduce((distance, titleWord) => distance + wordDistance(titleWord), 0);
-}
-function namesPerson(query, name) {
-	return searchWordsOf(query).some((queryWord) => isInName(queryWord, name));
-}
-function wordsBesidesName(query, name) {
-	return searchWordsOf(query).filter((queryWord) => !isInName(queryWord, name));
-}
-function nameWordsNotSearched(name, query) {
-	const queryWords = searchWordsOf(query);
-	return wordsOf(name).filter((nameWord) => !queryWords.some((queryWord) => wordMatch(queryWord, nameWord, "name").quality > 0));
-}
-function isInCourseText(queryWord, courseText) {
-	return wordsOf(courseText).some((word) => wordMatch(queryWord, word, word.length >= MIN_ABBREVIATION ? "title" : "subject code").quality > 0);
-}
-function isInName(queryWord, name) {
-	return wordsOf(name).some((nameWord) => wordMatch(queryWord, nameWord, "name").quality > 0);
-}
-function buildEntries(professors) {
-	const built = [];
-	for (const professor of Object.values(professors)) for (const course of professor.courses) {
-		const titles = course.offerings.flatMap((offering) => offering.titles);
-		built.push({
-			professor: professor.name,
-			course: course.code,
-			title: course.title,
-			nameWords: [...new Set(wordsOf(professor.name))],
-			courseWords: [...new Set(wordsOf([course.code, ...titles].join(" ")))],
-			lastTaught: semesterRank(course.offerings[0].semester)
-		});
-	}
-	return built;
-}
-function wordsOf(text) {
-	return (text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/([a-z])(\d)/g, "$1 $2").match(/[a-z0-9]+/g) ?? []).map((word) => ROMAN_NUMERALS.includes(word) ? String(ROMAN_NUMERALS.indexOf(word) + 1) : word);
-}
-function searchWordsOf(query) {
-	const words = [...new Set(wordsOf(query))];
-	const meaningfulWords = words.filter((word) => !LITTLE_WORDS.has(word));
-	return meaningfulWords.length > 0 ? meaningfulWords : words;
-}
-function isSmallNumber(word) {
-	return /^\d{1,2}$/.test(word);
-}
-function indexByWord(allEntries, wordsOfEntry) {
-	const index = /* @__PURE__ */ new Map();
-	for (const entry of allEntries) for (const word of wordsOfEntry(entry)) {
-		if (!index.has(word)) index.set(word, []);
-		index.get(word).push(entry);
-	}
-	return index;
-}
-function matchesPerEntry(index, queryWords) {
-	const matchesByEntry = /* @__PURE__ */ new Map();
-	function record(wordNumber, matches) {
-		for (const [entry, match] of matches) {
-			if (!matchesByEntry.has(entry)) matchesByEntry.set(entry, queryWords.map(() => NO_MATCH));
-			const entryMatches = matchesByEntry.get(entry);
-			entryMatches[wordNumber] = better(entryMatches[wordNumber], match);
-		}
-	}
-	const courseWordMatches = (queryWord) => entriesMatching(index.entriesByCourseWord, (word) => wordMatch(queryWord, word, index.subjectCodes.has(word) ? "subject code" : "title"));
-	queryWords.forEach((queryWord, wordNumber) => {
-		record(wordNumber, entriesMatching(index.entriesByNameWord, (word) => wordMatch(queryWord, word, "name")));
-		record(wordNumber, courseWordMatches(queryWord));
-		const spelledOut = SHORTHAND.get(queryWord)?.map(courseWordMatches);
-		if (spelledOut !== void 0) record(wordNumber, entriesInAll(spelledOut));
-	});
-	for (let wordNumber = 0; wordNumber + 1 < queryWords.length; wordNumber++) {
-		const joined = queryWords[wordNumber] + queryWords[wordNumber + 1];
-		const startsWithJoined = (word) => word.startsWith(joined) ? FOUND : NO_MATCH;
-		for (const entriesByWord of [index.entriesByNameWord, index.entriesByCourseWord]) {
-			const matches = entriesMatching(entriesByWord, startsWithJoined);
-			record(wordNumber, matches);
-			record(wordNumber + 1, matches);
-		}
-	}
-	return matchesByEntry;
-}
-function entriesInAll(matchesPerWord) {
-	const [first, ...rest] = matchesPerWord;
-	const inAll = /* @__PURE__ */ new Map();
-	for (const [entry, match] of first) {
-		if (!rest.every((matches) => matches.has(entry))) continue;
-		const all = [match, ...rest.map((matches) => matches.get(entry))];
-		inAll.set(entry, {
-			quality: Math.min(...all.map((one) => one.quality)),
-			isGuess: all.some((one) => one.isGuess)
-		});
-	}
-	return inAll;
-}
-function entriesMatching(entriesByWord, matchWord) {
-	const matching = /* @__PURE__ */ new Map();
-	for (const [word, wordEntries] of entriesByWord) {
-		const match = matchWord(word);
-		if (match.quality === 0) continue;
-		for (const entry of wordEntries) matching.set(entry, better(matching.get(entry) ?? NO_MATCH, match));
-	}
-	return matching;
-}
-function better(first, second) {
-	return {
-		quality: Math.max(first.quality, second.quality),
-		isGuess: first.isGuess && second.isGuess
-	};
-}
-function wordMatch(queryWord, word, kind) {
-	if (queryWord === word || isStartOf(queryWord, word, kind === "name" ? MIN_NAME_PREFIX : MIN_PREFIX)) return FOUND;
-	if ((kind === "subject code" || kind === "title" && word.length >= MIN_ABBREVIATION) && queryWord.startsWith(word)) return {
-		quality: 1,
-		isGuess: true
-	};
-	return isTypoOf(queryWord, word) ? {
-		quality: similarity(queryWord, word),
-		isGuess: true
-	} : NO_MATCH;
-}
-function isStartOf(queryWord, word, minLength) {
-	return queryWord.length >= minLength && word.startsWith(queryWord);
-}
-function rarity(index, matches, wordNumber) {
-	let found = 0;
-	let guessed = 0;
-	for (const entryMatches of matches.values()) {
-		const { quality, isGuess } = entryMatches[wordNumber];
-		if (quality > 0 && isGuess) guessed++;
-		else if (quality > 0) found++;
-	}
-	if (found > 0) return Math.log(1 + index.entryCount / found);
-	return Math.log(1 + index.entryCount / Math.max(1, guessed)) * GUESSED_WORD_WEIGHT;
-}
-function weightedAverage(values, weights) {
-	let total = 0;
-	let totalWeight = 0;
-	values.forEach((value, i) => {
-		total += value * weights[i];
-		totalWeight += weights[i];
-	});
-	return total / totalWeight;
-}
-function isTypoOf(queryWord, word) {
-	const typos = typosAllowed(queryWord);
-	if (typos === 0 || Math.abs(queryWord.length - word.length) > typos) return false;
-	return editDistance(queryWord, word) <= typos;
-}
-function typosAllowed(word) {
-	if (/\d/.test(word) || word.length < 4) return 0;
-	return word.length < 8 ? 1 : 2;
-}
-function similarity(first, second) {
-	return 1 - editDistance(first, second) / Math.max(first.length, second.length);
-}
-function editDistance(first, second) {
-	let twoRowsUp = [];
-	let rowAbove = Array.from({ length: second.length + 1 }, (_, column) => column);
-	for (let i = 1; i <= first.length; i++) {
-		const row = [i];
-		for (let j = 1; j <= second.length; j++) {
-			const substitution = rowAbove[j - 1] + (first[i - 1] === second[j - 1] ? 0 : 1);
-			row[j] = Math.min(rowAbove[j] + 1, row[j - 1] + 1, substitution);
-			if (isSwap(first, second, i, j)) row[j] = Math.min(row[j], twoRowsUp[j - 2] + 1);
-		}
-		twoRowsUp = rowAbove;
-		rowAbove = row;
-	}
-	return rowAbove[second.length];
-}
-function isSwap(first, second, i, j) {
-	return i > 1 && j > 1 && first[i - 1] === second[j - 2] && first[i - 2] === second[j - 1];
 }
 //#endregion
 //#region src/utils/grades.ts
@@ -852,6 +575,28 @@ function countStudents(counts, grades = GRADES) {
 	return students;
 }
 //#endregion
+//#region src/utils/links.ts
+var EXTENSION_ID = "geiimkdngembhenfhcnbmlfgbclheoek";
+var STORE_LINK = `https://chromewebstore.google.com/detail/${EXTENSION_ID}?utm_source=item-share-cb`;
+var STORE_REVIEWS_LINK = `https://chromewebstore.google.com/detail/rowdysearch/${EXTENSION_ID}/reviews`;
+function syllabusLink(syllabusCode) {
+	return `https://utsa.simplesyllabus.com/en-US/doc/${syllabusCode}`;
+}
+function rmpLink(rmpId) {
+	return `https://www.ratemyprofessors.com/professor/${rmpId}`;
+}
+//#endregion
+//#region src/utils/semesters.ts
+var SEASON_ORDER = {
+	Spring: 1,
+	Summer: 2,
+	Fall: 3
+};
+function semesterRank(semester) {
+	const [season, year] = semester.split(" ");
+	return Number(year) * 10 + SEASON_ORDER[season];
+}
+//#endregion
 //#region src/utils/statistics.ts
 var GRADES_WORST_FIRST = [...LETTER_GRADES].reverse();
 var A_GRADES = [
@@ -868,18 +613,18 @@ var D_AND_F_GRADES = [
 var WITHDREW = ["W"];
 var GRADE_POINTS = {
 	"A+": 4,
-	"A": 4,
+	A: 4,
 	"A-": 3.67,
 	"B+": 3.33,
-	"B": 3,
+	B: 3,
 	"B-": 2.67,
 	"C+": 2.33,
-	"C": 2,
+	C: 2,
 	"C-": 1.67,
 	"D+": 1.33,
-	"D": 1,
+	D: 1,
 	"D-": .67,
-	"F": 0
+	F: 0
 };
 function average(values) {
 	if (values.length === 0) return null;
@@ -903,8 +648,8 @@ function percentWhoGot(counts, grades) {
 	if (students === 0) return null;
 	return countStudents(counts, grades) / students * 100;
 }
-function percentDifference(value, average) {
-	return (value - average) / average * 100;
+function percentDifference(value, baseline) {
+	return (value - baseline) / baseline * 100;
 }
 function gradePosition(grade) {
 	return GRADES_WORST_FIRST.indexOf(grade) + 1;
@@ -917,13 +662,466 @@ function gradeDistribution(counts, { inPercent, atOrAbove }) {
 	return values.map((value) => totalStudents === 0 ? 0 : value / totalStudents * 100);
 }
 function countAtOrAbove(studentsWorstFirst) {
-	const atOrAbove = [];
+	const runningTotals = [];
 	let studentsSoFar = 0;
-	for (let i = studentsWorstFirst.length - 1; i >= 0; i--) {
-		studentsSoFar += studentsWorstFirst[i];
-		atOrAbove[i] = studentsSoFar;
+	for (let position = studentsWorstFirst.length - 1; position >= 0; position--) {
+		studentsSoFar += studentsWorstFirst[position];
+		runningTotals[position] = studentsSoFar;
 	}
-	return atOrAbove;
+	return runningTotals;
+}
+//#endregion
+//#region src/utils/gradeData.ts
+function readProfessors(rawData) {
+	if (typeof rawData !== "object" || rawData === null) throw new Error("The professors file should hold each professor under their name, and it doesn't");
+	const professors = {};
+	const skipped = [];
+	for (const [name, rawProfessor] of Object.entries(rawData)) try {
+		professors[name] = readProfessor(name, rawProfessor);
+	} catch {
+		skipped.push(name);
+	}
+	if (skipped.length > 0) console.warn(`RowdySearch: left out ${skipped.length} professors with broken data:`, skipped);
+	return professors;
+}
+function readProfessor(name, rawProfessor) {
+	const courses = [];
+	for (const [code, rawCourse] of Object.entries(rawProfessor.courses)) try {
+		const course = readCourse(code, rawCourse);
+		if (course.offerings.length > 0) courses.push(course);
+	} catch {
+		console.warn(`RowdySearch: left out ${name}'s ${code}, its data is broken.`);
+	}
+	if (courses.length === 0) throw new Error(`${name} has no courses`);
+	const rmpProfiles = Array.isArray(rawProfessor.rmp) ? rawProfessor.rmp : [];
+	const utsaDepartment = readDepartment(rawProfessor.department);
+	const rmpDepartment = rmpProfiles[0]?.department ?? null;
+	return {
+		name,
+		department: utsaDepartment ?? rmpDepartment,
+		rmp: readRmp(rmpProfiles),
+		courses: courses.sort((first, second) => lastTaughtRank(second) - lastTaughtRank(first))
+	};
+}
+function readDepartment(department) {
+	return typeof department === "string" && department !== "" ? department : null;
+}
+function readCourse(code, rawCourse) {
+	const offerings = Object.entries(rawCourse.semesters).map(([semester, sections]) => readOffering(semester, sections));
+	return {
+		code,
+		title: rawCourse.courseName,
+		offerings: offerings.sort((first, second) => {
+			return semesterRank(second.semester) - semesterRank(first.semester);
+		})
+	};
+}
+function lastTaughtRank(course) {
+	return semesterRank(course.offerings[0].semester);
+}
+function readOffering(semester, sections) {
+	return {
+		semester,
+		titles: [...new Set(sections.map((section) => section.title))],
+		syllabi: sections.flatMap(readSyllabus),
+		evaluations: sections.flatMap(readEvaluation),
+		grades: addGrades(sections.map(readGradeCounts))
+	};
+}
+function readSyllabus({ section, syllabusCode }) {
+	return syllabusCode === null ? [] : [{
+		section,
+		link: syllabusLink(syllabusCode)
+	}];
+}
+function readEvaluation({ instructorEvaluation, courseEvaluation }) {
+	if (typeof instructorEvaluation !== "number" || typeof courseEvaluation !== "number") return [];
+	return [{
+		instructor: instructorEvaluation,
+		course: courseEvaluation
+	}];
+}
+function readGradeCounts(section) {
+	const counts = emptyGradeCounts();
+	for (const grade of GRADES) {
+		const count = section.grades?.[grade];
+		counts[grade] = typeof count === "number" ? count : 0;
+	}
+	return counts;
+}
+function readRmp(profiles) {
+	const isNumber = (value) => typeof value === "number";
+	const ratings = profiles.map((profile) => profile.avgRating).filter(isNumber);
+	const difficulties = profiles.map((profile) => profile.avgDifficulty).filter(isNumber);
+	const wouldTakeAgainPercents = profiles.map((profile) => profile.wouldTakeAgainPercent).filter(isNumber);
+	return {
+		rating: average(ratings),
+		difficulty: average(difficulties),
+		wouldTakeAgainPercent: average(wouldTakeAgainPercents),
+		profiles: profiles.map((profile) => ({
+			department: profile.department,
+			link: rmpLink(profile.rmpId)
+		})),
+		reviews: profiles.flatMap((profile) => {
+			return Array.isArray(profile.recentReviews) ? profile.recentReviews : [];
+		})
+	};
+}
+//#endregion
+//#region src/searcher.ts
+var MIN_PREFIX = 3;
+var MIN_NAME_PREFIX = 4;
+var MIN_TITLE_ABBREVIATION = 4;
+var LITTLE_WORDS = /* @__PURE__ */ new Set([
+	"a",
+	"an",
+	"and",
+	"at",
+	"for",
+	"in",
+	"of",
+	"on",
+	"the",
+	"to",
+	"with"
+]);
+var ROMAN_NUMERALS = [
+	"i",
+	"ii",
+	"iii",
+	"iv",
+	"v",
+	"vi",
+	"vii",
+	"viii",
+	"ix",
+	"x"
+];
+var SHORTHAND = /* @__PURE__ */ new Map([
+	["us", ["united", "states"]],
+	["ai", ["artificial", "intelligence"]],
+	["ml", ["machine", "learning"]],
+	["oop", [
+		"object",
+		"oriented",
+		"programming"
+	]],
+	["os", ["operating", "systems"]],
+	["stats", ["statistics"]],
+	["orgo", ["organic", "chemistry"]],
+	["govt", ["government"]],
+	["eq", ["equations"]]
+]);
+var NO_MATCH = {
+	quality: 0,
+	isGuess: true
+};
+var FOUND = {
+	quality: 1,
+	isGuess: false
+};
+var GUESSED_WORD_WEIGHT = .25;
+var SMALL_NUMBER_WEIGHT = .5;
+function buildSearchIndex(professors) {
+	const entries = buildEntries(professors);
+	return {
+		entriesByNameWord: indexByWord(entries, (entry) => entry.nameWords),
+		entriesByCourseWord: indexByWord(entries, (entry) => entry.courseWords),
+		subjectCodes: new Set(entries.map((entry) => wordsOf(entry.courseCode)[0])),
+		entryCount: entries.length
+	};
+}
+function buildEntries(professors) {
+	const built = [];
+	for (const professor of Object.values(professors)) for (const course of professor.courses) {
+		const titles = course.offerings.flatMap((offering) => offering.titles);
+		built.push({
+			professorName: professor.name,
+			courseCode: course.code,
+			title: course.title,
+			nameWords: [...new Set(wordsOf(professor.name))],
+			courseWords: [...new Set(wordsOf([course.code, ...titles].join(" ")))],
+			lastTaught: lastTaughtRank(course)
+		});
+	}
+	return built;
+}
+function indexByWord(allEntries, wordsOfEntry) {
+	const index = /* @__PURE__ */ new Map();
+	for (const entry of allEntries) for (const word of wordsOfEntry(entry)) {
+		const entriesWithWord = index.get(word) ?? [];
+		entriesWithWord.push(entry);
+		index.set(word, entriesWithWord);
+	}
+	return index;
+}
+function wordsOf(text) {
+	return (text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/([a-z])(\d)/g, "$1 $2").match(/[a-z0-9]+/g) ?? []).map((word) => {
+		const romanPosition = ROMAN_NUMERALS.indexOf(word);
+		return romanPosition === -1 ? word : String(romanPosition + 1);
+	});
+}
+function search(index, query) {
+	const queryWords = searchWordsOf(query);
+	const matchesByEntry = matchesPerEntry(index, queryWords);
+	let mostWordsMatched = 0;
+	for (const wordMatches of matchesByEntry.values()) {
+		if (onlyNumbersMatch(queryWords, wordMatches)) continue;
+		mostWordsMatched = Math.max(mostWordsMatched, countMatched(wordMatches));
+	}
+	const weights = wordWeights(index, queryWords, matchesByEntry);
+	const ranked = [];
+	for (const [entry, wordMatches] of matchesByEntry) {
+		if (onlyNumbersMatch(queryWords, wordMatches)) continue;
+		if (countMatched(wordMatches) !== mostWordsMatched) continue;
+		const qualities = wordMatches.map((match) => match.quality);
+		ranked.push({
+			entry,
+			score: weightedAverage(qualities, weights),
+			wordsFound: wordMatches.filter((match) => match.quality > 0 && !match.isGuess).length,
+			distanceToTitle: titleDistance(entry.title, query)
+		});
+	}
+	ranked.sort(bestFirst);
+	return ranked.map(({ entry, score }) => ({
+		professor: entry.professorName,
+		course: entry.courseCode,
+		score
+	}));
+}
+function bestFirst(first, second) {
+	const byScore = second.score - first.score;
+	const byWordsFound = second.wordsFound - first.wordsFound;
+	const byLastTaught = second.entry.lastTaught - first.entry.lastTaught;
+	const byTitle = first.distanceToTitle - second.distanceToTitle;
+	return byScore || byWordsFound || byLastTaught || byTitle;
+}
+function searchWordsOf(query) {
+	const words = [...new Set(wordsOf(query))];
+	const meaningfulWords = words.filter((word) => !LITTLE_WORDS.has(word));
+	return meaningfulWords.length > 0 ? meaningfulWords : words;
+}
+function matchesPerEntry(index, queryWords) {
+	const matchesByEntry = /* @__PURE__ */ new Map();
+	function record(wordIndex, matches) {
+		for (const [entry, match] of matches) {
+			if (!matchesByEntry.has(entry)) {
+				const noMatchForAnyWord = queryWords.map(() => NO_MATCH);
+				matchesByEntry.set(entry, noMatchForAnyWord);
+			}
+			const wordMatches = matchesByEntry.get(entry);
+			wordMatches[wordIndex] = better(wordMatches[wordIndex], match);
+		}
+	}
+	queryWords.forEach((queryWord, wordIndex) => {
+		record(wordIndex, nameMatches(index, queryWord));
+		record(wordIndex, courseMatches(index, queryWord));
+		record(wordIndex, shorthandMatches(index, queryWord));
+	});
+	for (let wordIndex = 0; wordIndex + 1 < queryWords.length; wordIndex++) {
+		const joined = queryWords[wordIndex] + queryWords[wordIndex + 1];
+		const startsWithJoined = (word) => word.startsWith(joined) ? FOUND : NO_MATCH;
+		for (const entriesByWord of [index.entriesByNameWord, index.entriesByCourseWord]) {
+			const matches = entriesMatching(entriesByWord, startsWithJoined);
+			record(wordIndex, matches);
+			record(wordIndex + 1, matches);
+		}
+	}
+	return matchesByEntry;
+}
+function nameMatches(index, queryWord) {
+	const matchName = (nameWord) => wordMatch(queryWord, nameWord, "name");
+	return entriesMatching(index.entriesByNameWord, matchName);
+}
+function courseMatches(index, queryWord) {
+	return entriesMatching(index.entriesByCourseWord, (courseWord) => {
+		return wordMatch(queryWord, courseWord, index.subjectCodes.has(courseWord) ? "subject code" : "title");
+	});
+}
+function shorthandMatches(index, queryWord) {
+	const spelledOut = SHORTHAND.get(queryWord);
+	if (spelledOut === void 0) return /* @__PURE__ */ new Map();
+	return entriesInAll(spelledOut.map((word) => courseMatches(index, word)));
+}
+function entriesInAll(matchesPerWord) {
+	const inAll = /* @__PURE__ */ new Map();
+	for (const entry of matchesPerWord[0].keys()) {
+		if (!matchesPerWord.every((matches) => matches.has(entry))) continue;
+		const matchOfEachWord = matchesPerWord.map((matches) => matches.get(entry));
+		inAll.set(entry, {
+			quality: Math.min(...matchOfEachWord.map((match) => match.quality)),
+			isGuess: matchOfEachWord.some((match) => match.isGuess)
+		});
+	}
+	return inAll;
+}
+function entriesMatching(entriesByWord, matchWord) {
+	const matching = /* @__PURE__ */ new Map();
+	for (const [word, wordEntries] of entriesByWord) {
+		const match = matchWord(word);
+		if (match.quality === 0) continue;
+		for (const entry of wordEntries) matching.set(entry, better(matching.get(entry) ?? NO_MATCH, match));
+	}
+	return matching;
+}
+function better(first, second) {
+	return {
+		quality: Math.max(first.quality, second.quality),
+		isGuess: first.isGuess && second.isGuess
+	};
+}
+function onlyNumbersMatch(queryWords, wordMatches) {
+	if (queryWords.every(isSmallNumber)) return false;
+	return !wordMatches.some((match, wordIndex) => {
+		return match.quality > 0 && !isSmallNumber(queryWords[wordIndex]);
+	});
+}
+function isSmallNumber(word) {
+	return /^\d{1,2}$/.test(word);
+}
+function countMatched(wordMatches) {
+	return wordMatches.filter((match) => match.quality > 0).length;
+}
+function wordWeights(index, queryWords, matchesByEntry) {
+	return queryWords.map((queryWord, wordIndex) => {
+		const wordRarity = rarity(index, matchesByEntry, wordIndex);
+		return isSmallNumber(queryWord) ? wordRarity * SMALL_NUMBER_WEIGHT : wordRarity;
+	});
+}
+function rarity(index, matchesByEntry, wordIndex) {
+	let found = 0;
+	let guessed = 0;
+	for (const wordMatches of matchesByEntry.values()) {
+		const { quality, isGuess } = wordMatches[wordIndex];
+		if (quality > 0 && isGuess) guessed++;
+		else if (quality > 0) found++;
+	}
+	if (found > 0) return Math.log(1 + index.entryCount / found);
+	return Math.log(1 + index.entryCount / Math.max(1, guessed)) * GUESSED_WORD_WEIGHT;
+}
+function weightedAverage(values, weights) {
+	let total = 0;
+	let totalWeight = 0;
+	values.forEach((value, position) => {
+		total += value * weights[position];
+		totalWeight += weights[position];
+	});
+	return total / totalWeight;
+}
+function titleDistance(title, query) {
+	const queryWords = [];
+	for (const queryWord of searchWordsOf(query)) queryWords.push(queryWord, ...SHORTHAND.get(queryWord) ?? []);
+	const titleWords = searchWordsOf(title);
+	const distances = titleWords.map((titleWord) => titleWordDistance(titleWord, queryWords));
+	const isPartNotSearched = (wordIndex) => {
+		return isSmallNumber(titleWords[wordIndex]) && distances[wordIndex] > 0;
+	};
+	const isOnlyMissingItsPart = distances.every((distance, wordIndex) => {
+		return distance === 0 || isPartNotSearched(wordIndex);
+	});
+	let total = 0;
+	distances.forEach((distance, wordIndex) => {
+		const isDiscounted = isOnlyMissingItsPart && isPartNotSearched(wordIndex);
+		total += isDiscounted ? distance - .5 : distance;
+	});
+	return total;
+}
+function titleWordDistance(titleWord, queryWords) {
+	if (queryWords.some((queryWord) => {
+		return queryWord === titleWord || isStartOf(queryWord, titleWord, MIN_PREFIX);
+	})) return 0;
+	const abbreviated = queryWords.find((queryWord) => {
+		return titleWord.length >= MIN_PREFIX && queryWord.startsWith(titleWord);
+	});
+	if (abbreviated !== void 0) return 1 - titleWord.length / abbreviated.length;
+	if (queryWords.some((queryWord) => isTypoOf(queryWord, titleWord))) return .5;
+	if (isSmallNumber(titleWord)) return 1 + (Number(titleWord) - 1) / 10;
+	return 1;
+}
+function wordMatch(queryWord, word, kind) {
+	if (queryWord === word || isStartOf(queryWord, word, kind === "name" ? MIN_NAME_PREFIX : MIN_PREFIX)) return FOUND;
+	if (LITTLE_WORDS.has(word)) return NO_MATCH;
+	const isLongTitleWord = kind === "title" && word.length >= MIN_TITLE_ABBREVIATION;
+	if ((kind === "subject code" || isLongTitleWord) && queryWord.startsWith(word)) return {
+		quality: 1,
+		isGuess: true
+	};
+	if (isTypoOf(queryWord, word)) return {
+		quality: similarity(queryWord, word),
+		isGuess: true
+	};
+	return NO_MATCH;
+}
+function isStartOf(queryWord, word, minLength) {
+	return queryWord.length >= minLength && word.startsWith(queryWord);
+}
+function isTypoOf(queryWord, word) {
+	const typos = typosAllowed(queryWord);
+	if (typos === 0 || Math.abs(queryWord.length - word.length) > typos) return false;
+	return editDistance(queryWord, word) <= typos;
+}
+var ONE_TYPO_FROM = 4;
+var TWO_TYPOS_FROM = 8;
+function typosAllowed(word) {
+	if (/\d/.test(word) || word.length < ONE_TYPO_FROM) return 0;
+	return word.length < TWO_TYPOS_FROM ? 1 : 2;
+}
+function similarity(first, second) {
+	return 1 - editDistance(first, second) / Math.max(first.length, second.length);
+}
+function editDistance(first, second) {
+	let twoRowsUp = [];
+	let rowAbove = [];
+	for (let column = 0; column <= second.length; column++) rowAbove.push(column);
+	for (let rowNumber = 1; rowNumber <= first.length; rowNumber++) {
+		const row = [rowNumber];
+		for (let column = 1; column <= second.length; column++) {
+			const isSameLetter = first[rowNumber - 1] === second[column - 1];
+			const replaced = rowAbove[column - 1] + (isSameLetter ? 0 : 1);
+			const leftOut = rowAbove[column] + 1;
+			const added = row[column - 1] + 1;
+			row[column] = Math.min(leftOut, added, replaced);
+			if (isSwap(first, second, rowNumber, column)) row[column] = Math.min(row[column], twoRowsUp[column - 2] + 1);
+		}
+		twoRowsUp = rowAbove;
+		rowAbove = row;
+	}
+	return rowAbove[second.length];
+}
+function isSwap(first, second, rowNumber, column) {
+	if (rowNumber < 2 || column < 2) return false;
+	return first[rowNumber - 1] === second[column - 2] && first[rowNumber - 2] === second[column - 1];
+}
+function sharesAWord(query, courseText) {
+	return searchWordsOf(query).some((queryWord) => {
+		if (isInCourseText(queryWord, courseText)) return true;
+		const spelledOut = SHORTHAND.get(queryWord);
+		return spelledOut !== void 0 && spelledOut.every((word) => isInCourseText(word, courseText));
+	});
+}
+function sharesEveryWord(query, text) {
+	return searchWordsOf(query).every((queryWord) => isInCourseText(queryWord, text));
+}
+function isInCourseText(queryWord, courseText) {
+	return wordsOf(courseText).some((word) => {
+		return wordMatch(queryWord, word, word.length >= MIN_TITLE_ABBREVIATION ? "title" : "subject code").quality > 0;
+	});
+}
+function queryNamesPerson(query, name) {
+	return searchWordsOf(query).some((queryWord) => isInName(queryWord, name));
+}
+function wordsBesidesName(query, name) {
+	return searchWordsOf(query).filter((queryWord) => !isInName(queryWord, name));
+}
+function nameWordsNotSearched(name, query) {
+	const queryWords = searchWordsOf(query);
+	const isSearched = (nameWord) => {
+		return queryWords.some((queryWord) => wordMatch(queryWord, nameWord, "name").quality > 0);
+	};
+	return wordsOf(name).filter((nameWord) => !isSearched(nameWord));
+}
+function isInName(queryWord, name) {
+	return wordsOf(name).some((nameWord) => wordMatch(queryWord, nameWord, "name").quality > 0);
 }
 //#endregion
 //#region src/utils/courses.ts
@@ -940,20 +1138,27 @@ function teachersOf(courseCode, professors, searchIndex) {
 			professor,
 			course: findCourse(professor, courseCode)
 		};
-	}).sort((first, second) => lastTaughtRank$1(second) - lastTaughtRank$1(first));
+	}).sort((first, second) => {
+		return lastTaughtRank(second.course) - lastTaughtRank(first.course);
+	});
 }
 function courseName(teachers) {
 	const newestSemester = teachers[0].course.offerings[0].semester;
 	const titles = teachers.filter((teacher) => teacher.course.offerings[0].semester === newestSemester).map((teacher) => teacher.course.title);
 	const uses = /* @__PURE__ */ new Map();
 	for (const title of titles) uses.set(title, (uses.get(title) ?? 0) + 1);
-	const [mostUsed, count] = [...uses].sort(([, first], [, second]) => second - first)[0];
-	return titles.length >= 3 && count * 2 <= titles.length ? null : mostUsed;
+	let mostUsedTitle = titles[0];
+	let mostUses = 0;
+	for (const [title, useCount] of uses) if (useCount > mostUses) {
+		mostUsedTitle = title;
+		mostUses = useCount;
+	}
+	return titles.length >= 3 && mostUses * 2 <= titles.length ? null : mostUsedTitle;
 }
 function gradesOf(offerings) {
 	return addGrades(offerings.map((offering) => offering.grades));
 }
-function bluebookOf(offerings) {
+function averageBluebook(offerings) {
 	const evaluations = offerings.flatMap((offering) => offering.evaluations);
 	return {
 		instructor: average(evaluations.map((evaluation) => evaluation.instructor)),
@@ -965,15 +1170,16 @@ function latestSyllabus(teachers) {
 	let latest = null;
 	for (const teacher of teachers) {
 		const offering = teacher.course.offerings.find((each) => each.syllabi.length > 0);
-		if (offering && (latest === null || semesterRank(offering.semester) > semesterRank(latest.offering.semester))) latest = {
+		if (offering === void 0) continue;
+		if (latest === null || semesterRank(offering.semester) > semesterRank(latest.offering.semester)) latest = {
 			teacher,
 			offering
 		};
 	}
 	return latest;
 }
-function courseBluebook(teachers) {
-	const evaluations = teachers.flatMap((teacher) => teacher.course.offerings.flatMap((offering) => offering.evaluations));
+function medianBluebook(teachers) {
+	const evaluations = teachers.flatMap((teacher) => teacher.course.offerings).flatMap((offering) => offering.evaluations);
 	return {
 		instructor: median(evaluations.map((evaluation) => evaluation.instructor)),
 		course: median(evaluations.map((evaluation) => evaluation.course)),
@@ -982,43 +1188,40 @@ function courseBluebook(teachers) {
 }
 function courseRmp(teachers) {
 	const onRmp = teachers.map((teacher) => teacher.professor.rmp).filter((rmp) => rmp.profiles.length > 0);
-	const medianOf = (read) => median(onRmp.map(read).filter((value) => value !== null));
+	const hasNumber = (value) => value !== null;
+	const ratings = onRmp.map((rmp) => rmp.rating).filter(hasNumber);
+	const difficulties = onRmp.map((rmp) => rmp.difficulty).filter(hasNumber);
+	const wouldTakeAgainPercents = onRmp.map((rmp) => rmp.wouldTakeAgainPercent).filter(hasNumber);
 	return {
-		rating: medianOf((rmp) => rmp.rating),
-		difficulty: medianOf((rmp) => rmp.difficulty),
-		wouldTakeAgainPercent: medianOf((rmp) => rmp.wouldTakeAgainPercent),
+		rating: median(ratings),
+		difficulty: median(difficulties),
+		wouldTakeAgainPercent: median(wouldTakeAgainPercents),
 		professorCount: onRmp.length
 	};
 }
-function lastTaughtRank$1(teacher) {
-	return semesterRank(teacher.course.offerings[0].semester);
-}
 //#endregion
-//#region src/utils/subjects.ts
+//#region src/utils/comparedItems.ts
 var PROFESSORS_TO_START_WITH = 3;
-function subjectLabel(subject) {
-	switch (subject.type) {
-		case "professor": return `${subject.professorName} (All Classes)`;
-		case "course": return `${subject.courseCode} (Every Professor)`;
-		case "class": return `${subject.professorName} · ${subject.courseCode}`;
-		default: throw new Error(`Invalid subject: ${subject}`);
+function itemLabel(item) {
+	switch (item.type) {
+		case "professor": return `${item.professorName} (All Classes)`;
+		case "course": return `${item.courseCode} (Every Professor)`;
+		case "class": return `${item.professorName} · ${item.courseCode}`;
+		default: throw new Error(`Invalid item: ${item}`);
 	}
 }
-function subjectKey(subject) {
-	return JSON.stringify(subject);
+function itemKey(item) {
+	return JSON.stringify(item);
 }
-function professorNameOf(subject) {
-	return subject.type === "course" ? null : subject.professorName;
-}
-function offeringsForSubject(subject, { professors, searchIndex }) {
-	switch (subject.type) {
-		case "professor": return allOfferings(professors[subject.professorName]);
-		case "course": return teachersOf(subject.courseCode, professors, searchIndex).flatMap((teacher) => teacher.course.offerings);
-		case "class": return findCourse(professors[subject.professorName], subject.courseCode)?.offerings ?? [];
-		default: throw new Error(`Invalid subject: ${subject}`);
+function offeringsForItem(item, { professors, searchIndex }) {
+	switch (item.type) {
+		case "professor": return allOfferings(professors[item.professorName]);
+		case "course": return teachersOf(item.courseCode, professors, searchIndex).flatMap((teacher) => teacher.course.offerings);
+		case "class": return findCourse(professors[item.professorName], item.courseCode)?.offerings ?? [];
+		default: throw new Error(`Invalid item: ${item}`);
 	}
 }
-function subjectsToStartWith(page, { professors, searchIndex }) {
+function itemsToStartWith(page, { professors, searchIndex }) {
 	switch (page.type) {
 		case "search": return [];
 		case "professor": return [page];
@@ -1033,13 +1236,16 @@ function subjectsToStartWith(page, { professors, searchIndex }) {
 				professorName: page.professorName
 			}
 		];
-		case "course": return [page, ...teachersOf(page.courseCode, professors, searchIndex).filter((teacher) => countStudents(gradesOf(teacher.course.offerings)) > 0).slice(0, PROFESSORS_TO_START_WITH).map((teacher) => ({
+		case "course": return [page, ...teachersOf(page.courseCode, professors, searchIndex).filter(hasGrades).slice(0, PROFESSORS_TO_START_WITH).map((teacher) => ({
 			type: "class",
 			professorName: teacher.professor.name,
 			courseCode: page.courseCode
 		}))];
 		default: throw new Error(`Invalid page: ${page}`);
 	}
+}
+function hasGrades(teacher) {
+	return countStudents(gradesOf(teacher.course.offerings)) > 0;
 }
 //#endregion
 //#region src/utils/series.ts
@@ -1053,41 +1259,54 @@ var SERIES_COLORS = [
 	"#9085e9",
 	"#e66767"
 ];
-function seriesFor(subjects) {
-	return subjects.map((subject, index) => ({
-		subject,
+var MAX_SERIES = SERIES_COLORS.length;
+function seriesFor(items) {
+	return items.map((item, index) => ({
+		item,
 		color: SERIES_COLORS[index]
 	}));
 }
-function isAdded(seriesList, subject) {
-	return seriesList.some((series) => subjectKey(series.subject) === subjectKey(subject));
+function isAdded(seriesList, item) {
+	return seriesList.some((series) => itemKey(series.item) === itemKey(item));
 }
-function withSubjectAdded(seriesList, subject) {
+function withItemAdded(seriesList, item) {
 	const unusedColor = SERIES_COLORS.find((color) => !seriesList.some((series) => series.color === color));
-	if (isAdded(seriesList, subject) || unusedColor === void 0) return seriesList;
+	if (isAdded(seriesList, item) || unusedColor === void 0) return seriesList;
 	return [...seriesList, {
-		subject,
+		item,
 		color: unusedColor
 	}];
 }
-function describeSeries({ subject, color }, gradeData) {
-	const professorName = professorNameOf(subject);
-	const offerings = offeringsForSubject(subject, gradeData);
-	const teachers = subject.type === "course" ? teachersOf(subject.courseCode, gradeData.professors, gradeData.searchIndex) : null;
-	return {
-		subject,
-		key: subjectKey(subject),
-		label: subjectLabel(subject),
+function describeSeries({ item, color }, gradeData) {
+	const offerings = offeringsForItem(item, gradeData);
+	const basics = {
+		item,
+		key: itemKey(item),
+		label: itemLabel(item),
 		color,
-		grades: gradesOf(offerings),
-		bluebook: teachers ? courseBluebook(teachers) : bluebookOf(offerings),
-		professorName,
-		rating: teachers ? courseRmp(teachers).rating : gradeData.professors[professorName].rmp.rating,
-		courseGpa: subject.type === "class" ? wholeCourseGpa(subject.courseCode, gradeData) : null
+		grades: gradesOf(offerings)
+	};
+	if (item.type === "course") {
+		const teachers = teachersOf(item.courseCode, gradeData.professors, gradeData.searchIndex);
+		return {
+			...basics,
+			bluebook: medianBluebook(teachers),
+			professorName: null,
+			rating: courseRmp(teachers).rating,
+			courseGpa: null
+		};
+	}
+	const professor = gradeData.professors[item.professorName];
+	return {
+		...basics,
+		bluebook: averageBluebook(offerings),
+		professorName: item.professorName,
+		rating: professor.rmp.rating,
+		courseGpa: item.type === "class" ? wholeCourseGpa(item.courseCode, gradeData) : null
 	};
 }
 function wholeCourseGpa(courseCode, gradeData) {
-	return averageGpa(gradesOf(offeringsForSubject({
+	return averageGpa(gradesOf(offeringsForItem({
 		type: "course",
 		courseCode
 	}, gradeData)));
@@ -1105,7 +1324,7 @@ function ComparingList(t0) {
 				"Comparing ",
 				seriesData.length,
 				" of ",
-				SERIES_COLORS.length
+				MAX_SERIES
 			]
 		});
 		$[0] = seriesData.length;
@@ -1185,13 +1404,13 @@ function ComparingList(t0) {
 //#region src/utils/format.ts
 function roundHalfUp(value, decimals) {
 	const scale = 10 ** decimals;
-	const scaled = Number((Math.abs(value) * scale).toFixed(6));
-	return Math.sign(value) * Math.round(scaled) / scale;
+	const snapped = Number((Math.abs(value) * scale).toFixed(6));
+	return Math.sign(value) * Math.round(snapped) / scale;
 }
 function formatOutOfFive(value) {
 	return value === null ? "No ratings" : `${roundHalfUp(value, 1).toFixed(1)} / 5`;
 }
-function formatPercent(value) {
+function formatRatingPercent(value) {
 	return value === null ? "No ratings" : `${roundHalfUp(value, 0)}%`;
 }
 function formatRating(source, rating) {
@@ -1200,14 +1419,15 @@ function formatRating(source, rating) {
 function formatGpa(gpa) {
 	return gpa === null ? "—" : roundHalfUp(gpa, 2).toFixed(2);
 }
-function formatShare(percent) {
+function formatStudentPercent(percent) {
 	return percent === null ? "—" : `${roundHalfUp(percent, 0)}%`;
 }
 function formatDepartment(department) {
 	return /(College|ROTC)$/.test(department) ? department : `${department} department`;
 }
 function formatCount(count, noun) {
-	return `${count.toLocaleString()} ${count === 1 ? noun : `${noun}s`}`;
+	const nounForCount = count === 1 ? noun : `${noun}s`;
+	return `${count.toLocaleString("en-US")} ${nounForCount}`;
 }
 //#endregion
 //#region src/components/analytics/ComparisonTable.tsx
@@ -1287,11 +1507,11 @@ function ComparisonTable(t0) {
 }
 function _temp$16(column) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-		className: headerStyle(column),
+		className: headerClasses(column),
 		children: column
 	}, column);
 }
-function headerStyle(column) {
+function headerClasses(column) {
 	return twMerge("whitespace-nowrap px-3 py-2 font-semibold", CENTERED_COLUMNS.includes(column) && "text-center", TWO_LINE_COLUMNS.includes(column) && "w-24 whitespace-normal");
 }
 function ComparisonRow(t0) {
@@ -1377,7 +1597,7 @@ function ComparisonRow(t0) {
 	} else t7 = $[21];
 	let t8;
 	if ($[22] !== grades) {
-		t8 = formatShare(percentWhoGot(grades, A_GRADES));
+		t8 = formatStudentPercent(percentWhoGot(grades, A_GRADES));
 		$[22] = grades;
 		$[23] = t8;
 	} else t8 = $[23];
@@ -1392,7 +1612,7 @@ function ComparisonRow(t0) {
 	} else t9 = $[25];
 	let t10;
 	if ($[26] !== grades) {
-		t10 = formatShare(percentWhoGot(grades, D_AND_F_GRADES));
+		t10 = formatStudentPercent(percentWhoGot(grades, D_AND_F_GRADES));
 		$[26] = grades;
 		$[27] = t10;
 	} else t10 = $[27];
@@ -1407,7 +1627,7 @@ function ComparisonRow(t0) {
 	} else t11 = $[29];
 	let t12;
 	if ($[30] !== grades) {
-		t12 = formatShare(percentWhoGot(grades, WITHDREW));
+		t12 = formatStudentPercent(percentWhoGot(grades, WITHDREW));
 		$[30] = grades;
 		$[31] = t12;
 	} else t12 = $[31];
@@ -1422,7 +1642,7 @@ function ComparisonRow(t0) {
 	} else t13 = $[33];
 	let t14;
 	if ($[34] !== grades) {
-		t14 = countStudents(grades, FINISHED_OR_WITHDREW).toLocaleString();
+		t14 = countStudents(grades, FINISHED_OR_WITHDREW).toLocaleString("en-US");
 		$[34] = grades;
 		$[35] = t14;
 	} else t14 = $[35];
@@ -1437,7 +1657,7 @@ function ComparisonRow(t0) {
 	} else t15 = $[37];
 	let t16;
 	if ($[38] !== series.bluebook.instructor) {
-		t16 = formatOutOfFive(series.bluebook.instructor);
+		t16 = ratingOrDash(series.bluebook.instructor);
 		$[38] = series.bluebook.instructor;
 		$[39] = t16;
 	} else t16 = $[39];
@@ -1452,7 +1672,7 @@ function ComparisonRow(t0) {
 	} else t17 = $[41];
 	let t18;
 	if ($[42] !== series.bluebook.course) {
-		t18 = formatOutOfFive(series.bluebook.course);
+		t18 = ratingOrDash(series.bluebook.course);
 		$[42] = series.bluebook.course;
 		$[43] = t18;
 	} else t18 = $[43];
@@ -1467,7 +1687,7 @@ function ComparisonRow(t0) {
 	} else t19 = $[45];
 	let t20;
 	if ($[46] !== series.rating) {
-		t20 = series.rating === null ? "—" : formatOutOfFive(series.rating);
+		t20 = ratingOrDash(series.rating);
 		$[46] = series.rating;
 		$[47] = t20;
 	} else t20 = $[47];
@@ -1514,8 +1734,11 @@ function ComparisonRow(t0) {
 	} else t22 = $[62];
 	return t22;
 }
+function ratingOrDash(rating) {
+	return rating === null ? "—" : formatOutOfFive(rating);
+}
 function CourseComparison(t0) {
-	const $ = (0, import_compiler_runtime.c)(12);
+	const $ = (0, import_compiler_runtime.c)(14);
 	const { gpa, courseGpa } = t0;
 	if (gpa === null || courseGpa === null) {
 		let t1;
@@ -1528,20 +1751,39 @@ function CourseComparison(t0) {
 		} else t1 = $[0];
 		return t1;
 	}
+	if (courseGpa === 0) {
+		if (gpa === 0) {
+			let t1;
+			if ($[1] === Symbol.for("react.memo_cache_sentinel")) {
+				t1 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Same as average" });
+				$[1] = t1;
+			} else t1 = $[1];
+			return t1;
+		}
+		let t1;
+		if ($[2] === Symbol.for("react.memo_cache_sentinel")) {
+			t1 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "text-zinc-500",
+				children: "—"
+			});
+			$[2] = t1;
+		} else t1 = $[2];
+		return t1;
+	}
 	let t1;
 	let t2;
 	let t3;
 	let t4;
-	if ($[1] !== courseGpa || $[2] !== gpa) {
+	if ($[3] !== courseGpa || $[4] !== gpa) {
 		t4 = Symbol.for("react.early_return_sentinel");
 		bb0: {
 			const difference = roundHalfUp(percentDifference(gpa, courseGpa), 0);
 			if (difference === 0) {
 				let t5;
-				if ($[7] === Symbol.for("react.memo_cache_sentinel")) {
+				if ($[9] === Symbol.for("react.memo_cache_sentinel")) {
 					t5 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Same as average" });
-					$[7] = t5;
-				} else t5 = $[7];
+					$[9] = t5;
+				} else t5 = $[9];
 				t4 = t5;
 				break bb0;
 			}
@@ -1560,21 +1802,21 @@ function CourseComparison(t0) {
 			t2 = "▼ ";
 			t3 = Math.abs(difference);
 		}
-		$[1] = courseGpa;
-		$[2] = gpa;
-		$[3] = t1;
-		$[4] = t2;
-		$[5] = t3;
-		$[6] = t4;
+		$[3] = courseGpa;
+		$[4] = gpa;
+		$[5] = t1;
+		$[6] = t2;
+		$[7] = t3;
+		$[8] = t4;
 	} else {
-		t1 = $[3];
-		t2 = $[4];
-		t3 = $[5];
-		t4 = $[6];
+		t1 = $[5];
+		t2 = $[6];
+		t3 = $[7];
+		t4 = $[8];
 	}
 	if (t4 !== Symbol.for("react.early_return_sentinel")) return t4;
 	let t5;
-	if ($[8] !== t1 || $[9] !== t2 || $[10] !== t3) {
+	if ($[10] !== t1 || $[11] !== t2 || $[12] !== t3) {
 		t5 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 			className: t1,
 			children: [
@@ -1583,11 +1825,11 @@ function CourseComparison(t0) {
 				"% lower"
 			]
 		});
-		$[8] = t1;
-		$[9] = t2;
-		$[10] = t3;
-		$[11] = t5;
-	} else t5 = $[11];
+		$[10] = t1;
+		$[11] = t2;
+		$[12] = t3;
+		$[13] = t5;
+	} else t5 = $[13];
 	return t5;
 }
 //#endregion
@@ -1667,11 +1909,15 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 };
 //#endregion
 //#region src/components/analytics/PlotlyChart.tsx
+var ZINC_100 = "#f4f4f5";
+var ZINC_300 = "#d4d4d8";
+var ZINC_700 = "#3f3f46";
+var ZINC_800 = "#27272a";
 var DARK_LAYOUT = {
 	paper_bgcolor: "rgba(0, 0, 0, 0)",
 	plot_bgcolor: "rgba(0, 0, 0, 0)",
 	font: {
-		color: "#d4d4d8",
+		color: ZINC_300,
 		family: "system-ui, sans-serif",
 		size: 13
 	},
@@ -1688,16 +1934,16 @@ var DARK_LAYOUT = {
 		yanchor: "bottom"
 	},
 	hoverlabel: {
-		bgcolor: "#27272a",
-		bordercolor: "#3f3f46",
-		font: { color: "#f4f4f5" }
+		bgcolor: ZINC_800,
+		bordercolor: ZINC_700,
+		font: { color: ZINC_100 }
 	},
 	dragmode: false
 };
 var AXIS_STYLE = {
-	gridcolor: "#27272a",
-	linecolor: "#3f3f46",
-	zerolinecolor: "#3f3f46",
+	gridcolor: ZINC_800,
+	linecolor: ZINC_700,
+	zerolinecolor: ZINC_700,
 	automargin: true,
 	fixedrange: true
 };
@@ -1720,8 +1966,12 @@ var CONFIG = {
 var plotlyDownload = null;
 var RETRY_EVENT = "rowdysearch:retry-charts";
 function downloadPlotly() {
-	plotlyDownload ??= __vitePreload(() => import("./plotly.js").then((n) => /* @__PURE__ */ __toESM(n.t(), 1)).then((module) => module.default), __vite__mapDeps([0,1]), import.meta.url);
-	plotlyDownload.catch(() => plotlyDownload = null);
+	if (plotlyDownload === null) {
+		plotlyDownload = __vitePreload(() => import("./plotly.js").then((n) => /* @__PURE__ */ __toESM(n.t(), 1)).then((module) => module.default), __vite__mapDeps([0,1]), import.meta.url);
+		plotlyDownload.catch(() => {
+			plotlyDownload = null;
+		});
+	}
 	return plotlyDownload;
 }
 function retryAllCharts() {
@@ -1735,14 +1985,14 @@ function PlotlyChart(t0) {
 	const chartRef = (0, import_react.useRef)(null);
 	const [plotly, setPlotly] = (0, import_react.useState)(null);
 	const [downloadFailed, setDownloadFailed] = (0, import_react.useState)(false);
-	const [tries, setTries] = (0, import_react.useState)(0);
+	const [timesRetried, setTimesRetried] = (0, import_react.useState)(0);
 	let t2;
 	let t3;
 	if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
 		t2 = () => {
 			const tryAgain = () => {
 				setDownloadFailed(false);
-				setTries(_temp$15);
+				setTimesRetried(_temp$15);
 			};
 			window.addEventListener(RETRY_EVENT, tryAgain);
 			return () => window.removeEventListener(RETRY_EVENT, tryAgain);
@@ -1759,7 +2009,9 @@ function PlotlyChart(t0) {
 	if ($[2] === Symbol.for("react.memo_cache_sentinel")) {
 		t4 = () => {
 			let isCurrent = true;
-			downloadPlotly().then((loaded) => isCurrent && setPlotly(() => loaded)).catch((error) => {
+			downloadPlotly().then((loaded) => {
+				if (isCurrent) setPlotly(() => loaded);
+			}).catch((error) => {
 				console.error("RowdySearch: couldn't load the chart library.", error);
 				if (isCurrent) setDownloadFailed(true);
 			});
@@ -1770,9 +2022,9 @@ function PlotlyChart(t0) {
 		$[2] = t4;
 	} else t4 = $[2];
 	let t5;
-	if ($[3] !== tries) {
-		t5 = [tries];
-		$[3] = tries;
+	if ($[3] !== timesRetried) {
+		t5 = [timesRetried];
+		$[3] = timesRetried;
 		$[4] = t5;
 	} else t5 = $[4];
 	(0, import_react.useEffect)(t4, t5);
@@ -1943,217 +2195,219 @@ function GradeDistributionChart(t0) {
 	const [inPercent, setInPercent] = (0, import_react.useState)(true);
 	const [asLines, setAsLines] = (0, import_react.useState)(true);
 	const [eachGrade, setEachGrade] = (0, import_react.useState)(true);
-	const t1 = !eachGrade;
+	const atOrAbove = !eachGrade;
+	let namesWithoutGrades;
+	let t1;
 	let t2;
-	let t3;
-	let t4;
-	let t5;
-	let t6;
-	let t7;
-	let t8;
-	if ($[0] !== asLines || $[1] !== eachGrade || $[2] !== inPercent || $[3] !== seriesData || $[4] !== t1) {
-		t8 = Symbol.for("react.early_return_sentinel");
+	let withoutGrades;
+	if ($[0] !== asLines || $[1] !== atOrAbove || $[2] !== inPercent || $[3] !== seriesData) {
+		t2 = Symbol.for("react.early_return_sentinel");
 		bb0: {
-			const options = {
-				inPercent,
-				atOrAbove: t1
-			};
 			const withGrades = seriesData.filter(_temp$14);
-			const withoutGrades = seriesData.filter((series_0) => !withGrades.includes(series_0));
-			const data = withGrades.map((series_1) => {
-				const values = gradeDistribution(series_1.grades, options);
-				return {
-					type: asLines ? "scatter" : "bar",
-					mode: "lines+markers",
-					name: series_1.label,
-					x: GRADES_WORST_FIRST,
-					y: values,
-					customdata: values.map((value) => inPercent ? formatShare(value) : `${value.toLocaleString()} students`),
-					hovertemplate: "%{customdata}",
-					line: {
-						color: series_1.color,
-						width: 2
-					},
-					marker: {
-						color: series_1.color,
-						size: 8
-					}
-				};
-			});
-			let t9;
-			if ($[12] === Symbol.for("react.memo_cache_sentinel")) {
-				t9 = {
-					title: { text: "Grade" },
-					type: "category"
-				};
-				$[12] = t9;
-			} else t9 = $[12];
-			const t10 = !eachGrade;
-			let t11;
-			if ($[13] !== inPercent || $[14] !== t10) {
-				t11 = yAxisTitle(inPercent, t10);
-				$[13] = inPercent;
-				$[14] = t10;
-				$[15] = t11;
-			} else t11 = $[15];
-			let t12;
-			if ($[16] !== t11) {
-				t12 = { text: t11 };
-				$[16] = t11;
-				$[17] = t12;
-			} else t12 = $[17];
-			const t13 = inPercent ? "%" : "";
-			let t14;
-			if ($[18] !== t12 || $[19] !== t13) {
-				t14 = {
-					barmode: "group",
-					hovermode: "x unified",
-					xaxis: t9,
-					yaxis: {
-						title: t12,
-						ticksuffix: t13,
-						rangemode: "tozero"
-					}
-				};
-				$[18] = t12;
-				$[19] = t13;
-				$[20] = t14;
-			} else t14 = $[20];
-			const layout = t14;
+			withoutGrades = seriesData.filter((series_0) => !withGrades.includes(series_0));
+			namesWithoutGrades = withoutGrades.map(_temp2$4).join(", ");
 			if (withGrades.length === 0) {
-				let t15;
-				if ($[21] === Symbol.for("react.memo_cache_sentinel")) {
-					t15 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				let t3;
+				if ($[8] === Symbol.for("react.memo_cache_sentinel")) {
+					t3 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "text-sm text-zinc-500",
 						children: "None of these have grades released yet."
 					});
-					$[21] = t15;
-				} else t15 = $[21];
-				t8 = t15;
+					$[8] = t3;
+				} else t3 = $[8];
+				t2 = t3;
 				break bb0;
 			}
-			t5 = "flex flex-col gap-3";
-			let t15;
-			if ($[22] === Symbol.for("react.memo_cache_sentinel")) {
-				t15 = ["Percent", "Students"];
-				$[22] = t15;
-			} else t15 = $[22];
-			let t16;
-			if ($[23] !== inPercent) {
-				t16 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, {
-					choices: t15,
-					firstIsOn: inPercent,
-					onChange: setInPercent
-				});
-				$[23] = inPercent;
-				$[24] = t16;
-			} else t16 = $[24];
-			let t17;
-			if ($[25] === Symbol.for("react.memo_cache_sentinel")) {
-				t17 = ["Lines", "Bars"];
-				$[25] = t17;
-			} else t17 = $[25];
-			let t18;
-			if ($[26] !== asLines) {
-				t18 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, {
-					choices: t17,
-					firstIsOn: asLines,
-					onChange: setAsLines
-				});
-				$[26] = asLines;
-				$[27] = t18;
-			} else t18 = $[27];
-			let t19;
-			if ($[28] === Symbol.for("react.memo_cache_sentinel")) {
-				t19 = ["Each grade", "At or above"];
-				$[28] = t19;
-			} else t19 = $[28];
-			let t20;
-			if ($[29] !== eachGrade) {
-				t20 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, {
-					choices: t19,
-					firstIsOn: eachGrade,
-					onChange: setEachGrade
-				});
-				$[29] = eachGrade;
-				$[30] = t20;
-			} else t20 = $[30];
-			if ($[31] !== t16 || $[32] !== t18 || $[33] !== t20) {
-				t6 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex flex-wrap gap-2",
-					children: [
-						t16,
-						t18,
-						t20
-					]
-				});
-				$[31] = t16;
-				$[32] = t18;
-				$[33] = t20;
-				$[34] = t6;
-			} else t6 = $[34];
-			t7 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlotlyChart, {
-				data,
-				layout,
-				className: "h-96"
-			});
-			t2 = "text-xs text-zinc-500";
-			t3 = "Out of everyone who got a letter grade or withdrew. Withdrawals (W) are in the table below.";
-			t4 = withoutGrades.length > 0 && ` Not shown (no grades yet): ${withoutGrades.map(_temp2$4).join(", ")}.`;
+			let t3;
+			if ($[9] !== asLines || $[10] !== atOrAbove || $[11] !== inPercent) {
+				t3 = (series_2) => {
+					const values = gradeDistribution(series_2.grades, {
+						inPercent,
+						atOrAbove
+					});
+					return {
+						type: asLines ? "scatter" : "bar",
+						mode: "lines+markers",
+						name: series_2.label,
+						x: GRADES_WORST_FIRST,
+						y: values,
+						customdata: values.map((value) => {
+							if (inPercent) return formatStudentPercent(value);
+							return `${value.toLocaleString("en-US")} students`;
+						}),
+						hovertemplate: "%{customdata}",
+						line: {
+							color: series_2.color,
+							width: 2
+						},
+						marker: {
+							color: series_2.color,
+							size: 8
+						}
+					};
+				};
+				$[9] = asLines;
+				$[10] = atOrAbove;
+				$[11] = inPercent;
+				$[12] = t3;
+			} else t3 = $[12];
+			t1 = withGrades.map(t3);
 		}
 		$[0] = asLines;
-		$[1] = eachGrade;
+		$[1] = atOrAbove;
 		$[2] = inPercent;
 		$[3] = seriesData;
-		$[4] = t1;
-		$[5] = t2;
-		$[6] = t3;
-		$[7] = t4;
-		$[8] = t5;
-		$[9] = t6;
-		$[10] = t7;
-		$[11] = t8;
+		$[4] = namesWithoutGrades;
+		$[5] = t1;
+		$[6] = t2;
+		$[7] = withoutGrades;
 	} else {
-		t2 = $[5];
-		t3 = $[6];
-		t4 = $[7];
-		t5 = $[8];
-		t6 = $[9];
-		t7 = $[10];
-		t8 = $[11];
+		namesWithoutGrades = $[4];
+		t1 = $[5];
+		t2 = $[6];
+		withoutGrades = $[7];
 	}
-	if (t8 !== Symbol.for("react.early_return_sentinel")) return t8;
+	if (t2 !== Symbol.for("react.early_return_sentinel")) return t2;
+	const data = t1;
+	let t3;
+	if ($[13] === Symbol.for("react.memo_cache_sentinel")) {
+		t3 = {
+			title: { text: "Grade" },
+			type: "category"
+		};
+		$[13] = t3;
+	} else t3 = $[13];
+	let t4;
+	if ($[14] !== atOrAbove || $[15] !== inPercent) {
+		t4 = yAxisTitle(inPercent, atOrAbove);
+		$[14] = atOrAbove;
+		$[15] = inPercent;
+		$[16] = t4;
+	} else t4 = $[16];
+	let t5;
+	if ($[17] !== t4) {
+		t5 = { text: t4 };
+		$[17] = t4;
+		$[18] = t5;
+	} else t5 = $[18];
+	const t6 = inPercent ? "%" : "";
+	let t7;
+	if ($[19] !== t5 || $[20] !== t6) {
+		t7 = {
+			barmode: "group",
+			hovermode: "x unified",
+			xaxis: t3,
+			yaxis: {
+				title: t5,
+				ticksuffix: t6,
+				rangemode: "tozero"
+			}
+		};
+		$[19] = t5;
+		$[20] = t6;
+		$[21] = t7;
+	} else t7 = $[21];
+	const layout = t7;
+	let t8;
+	if ($[22] === Symbol.for("react.memo_cache_sentinel")) {
+		t8 = ["Percent", "Students"];
+		$[22] = t8;
+	} else t8 = $[22];
 	let t9;
-	if ($[35] !== t2 || $[36] !== t3 || $[37] !== t4) {
-		t9 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-			className: t2,
-			children: [t3, t4]
+	if ($[23] !== inPercent) {
+		t9 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, {
+			choices: t8,
+			firstIsOn: inPercent,
+			onChange: setInPercent
 		});
-		$[35] = t2;
-		$[36] = t3;
-		$[37] = t4;
-		$[38] = t9;
-	} else t9 = $[38];
+		$[23] = inPercent;
+		$[24] = t9;
+	} else t9 = $[24];
 	let t10;
-	if ($[39] !== t5 || $[40] !== t6 || $[41] !== t7 || $[42] !== t9) {
-		t10 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: t5,
+	if ($[25] === Symbol.for("react.memo_cache_sentinel")) {
+		t10 = ["Lines", "Bars"];
+		$[25] = t10;
+	} else t10 = $[25];
+	let t11;
+	if ($[26] !== asLines) {
+		t11 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, {
+			choices: t10,
+			firstIsOn: asLines,
+			onChange: setAsLines
+		});
+		$[26] = asLines;
+		$[27] = t11;
+	} else t11 = $[27];
+	let t12;
+	if ($[28] === Symbol.for("react.memo_cache_sentinel")) {
+		t12 = ["Each grade", "At or above"];
+		$[28] = t12;
+	} else t12 = $[28];
+	let t13;
+	if ($[29] !== eachGrade) {
+		t13 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, {
+			choices: t12,
+			firstIsOn: eachGrade,
+			onChange: setEachGrade
+		});
+		$[29] = eachGrade;
+		$[30] = t13;
+	} else t13 = $[30];
+	let t14;
+	if ($[31] !== t11 || $[32] !== t13 || $[33] !== t9) {
+		t14 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-wrap gap-2",
 			children: [
-				t6,
-				t7,
-				t9
+				t9,
+				t11,
+				t13
 			]
 		});
-		$[39] = t5;
-		$[40] = t6;
-		$[41] = t7;
-		$[42] = t9;
-		$[43] = t10;
-	} else t10 = $[43];
-	return t10;
+		$[31] = t11;
+		$[32] = t13;
+		$[33] = t9;
+		$[34] = t14;
+	} else t14 = $[34];
+	let t15;
+	if ($[35] !== data || $[36] !== layout) {
+		t15 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlotlyChart, {
+			data,
+			layout,
+			className: "h-96"
+		});
+		$[35] = data;
+		$[36] = layout;
+		$[37] = t15;
+	} else t15 = $[37];
+	const t16 = withoutGrades.length > 0 && ` Not shown (no grades yet): ${namesWithoutGrades}.`;
+	let t17;
+	if ($[38] !== t16) {
+		t17 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+			className: "text-xs text-zinc-500",
+			children: ["Out of everyone who got a letter grade or withdrew. Withdrawals (W) are in the table below.", t16]
+		});
+		$[38] = t16;
+		$[39] = t17;
+	} else t17 = $[39];
+	let t18;
+	if ($[40] !== t14 || $[41] !== t15 || $[42] !== t17) {
+		t18 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-col gap-3",
+			children: [
+				t14,
+				t15,
+				t17
+			]
+		});
+		$[40] = t14;
+		$[41] = t15;
+		$[42] = t17;
+		$[43] = t18;
+	} else t18 = $[43];
+	return t18;
 }
-function _temp2$4(series_2) {
-	return series_2.label;
+function _temp2$4(series_1) {
+	return series_1.label;
 }
 function _temp$14(series) {
 	return countStudents(series.grades, LETTER_GRADES) > 0;
@@ -2165,149 +2419,146 @@ function yAxisTitle(inPercent, atOrAbove) {
 //#endregion
 //#region src/components/analytics/MedianChart.tsx
 function MedianChart(t0) {
-	const $ = (0, import_compiler_runtime.c)(26);
+	const $ = (0, import_compiler_runtime.c)(22);
 	const { seriesData } = t0;
+	let bars;
 	let t1;
 	let t2;
 	let t3;
 	let t4;
 	let t5;
-	let t6;
-	let t7;
-	let t8;
 	if ($[0] !== seriesData) {
-		t8 = Symbol.for("react.early_return_sentinel");
+		t5 = Symbol.for("react.early_return_sentinel");
 		bb0: {
-			const withGrades = seriesData.filter(_temp$13);
-			const medians = withGrades.map(_temp2$3);
-			if (withGrades.length === 0) {
-				let t9;
-				if ($[9] === Symbol.for("react.memo_cache_sentinel")) {
-					t9 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			bars = [];
+			for (const series of seriesData) {
+				const median = medianGrade(series.grades);
+				if (median !== null) bars.push({
+					series,
+					median
+				});
+			}
+			if (bars.length === 0) {
+				let t6;
+				if ($[7] === Symbol.for("react.memo_cache_sentinel")) {
+					t6 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "text-sm text-zinc-500",
 						children: "None of these have grades released yet."
 					});
-					$[9] = t9;
-				} else t9 = $[9];
-				t8 = t9;
+					$[7] = t6;
+				} else t6 = $[7];
+				t5 = t6;
 				break bb0;
 			}
-			t2 = "bar";
-			t3 = withGrades.map(_temp3$1);
-			t4 = medians.map(gradePosition);
-			t5 = medians;
-			t6 = "outside";
-			if ($[10] === Symbol.for("react.memo_cache_sentinel")) {
-				t7 = {
-					color: "#f4f4f5",
-					size: 15
-				};
-				$[10] = t7;
-			} else t7 = $[10];
-			t1 = withGrades.map(_temp4);
+			t1 = "bar";
+			t2 = bars.map(_temp$13);
+			t3 = bars.map(_temp2$3);
+			t4 = bars.map(_temp3$1);
 		}
 		$[0] = seriesData;
-		$[1] = t1;
-		$[2] = t2;
-		$[3] = t3;
-		$[4] = t4;
-		$[5] = t5;
-		$[6] = t6;
-		$[7] = t7;
-		$[8] = t8;
+		$[1] = bars;
+		$[2] = t1;
+		$[3] = t2;
+		$[4] = t3;
+		$[5] = t4;
+		$[6] = t5;
 	} else {
-		t1 = $[1];
-		t2 = $[2];
-		t3 = $[3];
-		t4 = $[4];
-		t5 = $[5];
-		t6 = $[6];
-		t7 = $[7];
-		t8 = $[8];
+		bars = $[1];
+		t1 = $[2];
+		t2 = $[3];
+		t3 = $[4];
+		t4 = $[5];
+		t5 = $[6];
 	}
-	if (t8 !== Symbol.for("react.early_return_sentinel")) return t8;
-	let t9;
-	if ($[11] !== t1) {
-		t9 = { color: t1 };
-		$[11] = t1;
-		$[12] = t9;
-	} else t9 = $[12];
-	let t10;
-	if ($[13] !== t2 || $[14] !== t3 || $[15] !== t4 || $[16] !== t5 || $[17] !== t6 || $[18] !== t7 || $[19] !== t9) {
-		t10 = [{
-			type: t2,
-			x: t3,
-			y: t4,
-			text: t5,
-			textposition: t6,
-			textfont: t7,
-			marker: t9,
+	if (t5 !== Symbol.for("react.early_return_sentinel")) return t5;
+	let t6;
+	if ($[8] === Symbol.for("react.memo_cache_sentinel")) {
+		t6 = {
+			color: "#f4f4f5",
+			size: 15
+		};
+		$[8] = t6;
+	} else t6 = $[8];
+	let t7;
+	if ($[9] !== bars) {
+		t7 = { color: bars.map(_temp4) };
+		$[9] = bars;
+		$[10] = t7;
+	} else t7 = $[10];
+	let t8;
+	if ($[11] !== t1 || $[12] !== t2 || $[13] !== t3 || $[14] !== t4 || $[15] !== t7) {
+		t8 = [{
+			type: t1,
+			x: t2,
+			y: t3,
+			text: t4,
+			textposition: "outside",
+			textfont: t6,
+			marker: t7,
 			hovertemplate: "%{x}<br>Median Grade %{text}<extra></extra>"
 		}];
-		$[13] = t2;
-		$[14] = t3;
-		$[15] = t4;
-		$[16] = t5;
-		$[17] = t6;
-		$[18] = t7;
-		$[19] = t9;
-		$[20] = t10;
-	} else t10 = $[20];
-	const data = t10;
-	let t11;
-	let t12;
-	if ($[21] === Symbol.for("react.memo_cache_sentinel")) {
-		t11 = {
+		$[11] = t1;
+		$[12] = t2;
+		$[13] = t3;
+		$[14] = t4;
+		$[15] = t7;
+		$[16] = t8;
+	} else t8 = $[16];
+	const data = t8;
+	let t10;
+	let t9;
+	if ($[17] === Symbol.for("react.memo_cache_sentinel")) {
+		t9 = {
 			l: 16,
 			r: 16,
 			t: 32,
 			b: 56
 		};
-		t12 = { showgrid: false };
-		$[21] = t11;
-		$[22] = t12;
+		t10 = { showgrid: false };
+		$[17] = t10;
+		$[18] = t9;
 	} else {
-		t11 = $[21];
-		t12 = $[22];
+		t10 = $[17];
+		t9 = $[18];
 	}
-	let t13;
-	if ($[23] === Symbol.for("react.memo_cache_sentinel")) {
-		t13 = {
+	let t11;
+	if ($[19] === Symbol.for("react.memo_cache_sentinel")) {
+		t11 = {
 			showlegend: false,
 			hovermode: "closest",
-			margin: t11,
-			xaxis: t12,
+			margin: t9,
+			xaxis: t10,
 			yaxis: {
 				visible: false,
 				range: [0, GRADES_WORST_FIRST.length + 1]
 			}
 		};
-		$[23] = t13;
-	} else t13 = $[23];
-	const layout = t13;
-	let t14;
-	if ($[24] !== data) {
-		t14 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlotlyChart, {
+		$[19] = t11;
+	} else t11 = $[19];
+	const layout = t11;
+	let t12;
+	if ($[20] !== data) {
+		t12 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PlotlyChart, {
 			data,
 			layout,
 			className: "h-80"
 		});
-		$[24] = data;
-		$[25] = t14;
-	} else t14 = $[25];
-	return t14;
+		$[20] = data;
+		$[21] = t12;
+	} else t12 = $[21];
+	return t12;
 }
-function _temp4(series_2) {
-	return series_2.color;
+function _temp4(bar_2) {
+	return bar_2.series.color;
 }
-function _temp3$1(series_1) {
-	return series_1.label;
+function _temp3$1(bar_1) {
+	return bar_1.median;
 }
-function _temp2$3(series_0) {
-	return medianGrade(series_0.grades);
+function _temp2$3(bar_0) {
+	return gradePosition(bar_0.median);
 }
-function _temp$13(series) {
-	return medianGrade(series.grades) !== null;
+function _temp$13(bar) {
+	return bar.series.label;
 }
 //#endregion
 //#region src/components/Reviews.tsx
@@ -2371,7 +2622,8 @@ function ProfessorReviews(t0) {
 	const { professors } = useLookup();
 	let t1;
 	if ($[0] !== seriesData) {
-		t1 = new Set(seriesData.map(_temp$11).filter(_temp2$2));
+		const namesWithRepeats = seriesData.map(_temp$11).filter(_temp2$2);
+		t1 = new Set(namesWithRepeats);
 		$[0] = seriesData;
 		$[1] = t1;
 	} else t1 = $[1];
@@ -2399,6 +2651,10 @@ function ProfessorReviews(t0) {
 			className: "flex flex-col gap-3",
 			children: professorNames.map((name_0) => {
 				const { rmp } = professors[name_0];
+				const openProfessor = () => onOpen({
+					type: "professor",
+					professorName: name_0
+				});
 				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", {
 					open: true,
 					className: "rounded-xl border border-zinc-800 p-3",
@@ -2406,10 +2662,7 @@ function ProfessorReviews(t0) {
 						className: "cursor-pointer font-medium",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 							variant: "link",
-							onClick: () => onOpen({
-								type: "professor",
-								professorName: name_0
-							}),
+							onClick: openProfessor,
 							children: name_0
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 							className: "text-zinc-400",
@@ -2440,22 +2693,23 @@ function _temp$11(series) {
 function pageForSearch(query, results, professors) {
 	if (results.length === 0) return null;
 	const bestMatches = results.filter((match) => match.score === results[0].score);
-	if (bestMatches.some((match) => namesCourseCode(query, match.course))) return {
+	if (bestMatches.some((match) => queryIsCourseCode(query, match.course))) return {
 		type: "course",
 		courseCode: closestCourse(bestMatches, query, professors)
 	};
 	const bestMatch = closestName(bestMatches, query);
 	const professor = professors[bestMatch.professor];
 	const course = findCourse(professor, bestMatch.course);
-	const courseWords = [course.code, ...course.offerings.flatMap((offering) => offering.titles)].join(" ");
-	const namesProfessor = namesPerson(query, professor.name);
-	const namesCourse = sharesAWord(wordsBesidesName(query, professor.name).join(" "), courseWords);
-	if (namesProfessor && namesCourse) return {
+	const titles = course.offerings.flatMap((offering) => offering.titles);
+	const courseText = [course.code, ...titles].join(" ");
+	const queryNamesProfessor = queryNamesPerson(query, professor.name);
+	const queryNamesCourse = sharesAWord(wordsBesidesName(query, professor.name).join(" "), courseText);
+	if (queryNamesProfessor && queryNamesCourse) return {
 		type: "class",
 		professorName: professor.name,
 		courseCode: course.code
 	};
-	if (namesProfessor) return {
+	if (queryNamesProfessor) return {
 		type: "professor",
 		professorName: professor.name
 	};
@@ -2466,58 +2720,72 @@ function pageForSearch(query, results, professors) {
 }
 function withPageFirst(results, page) {
 	if (page === null) return results;
-	const isOnPage = (match) => (page.type === "professor" || match.course === page.courseCode) && (page.type === "course" || match.professor === page.professorName);
+	const isOnPage = (match) => {
+		if (page.type === "professor") return match.professor === page.professorName;
+		if (page.type === "course") return match.course === page.courseCode;
+		return match.professor === page.professorName && match.course === page.courseCode;
+	};
 	return [...results.filter(isOnPage), ...results.filter((match) => !isOnPage(match))];
 }
 function closestName(matches, query) {
 	const extraNameWords = (match) => nameWordsNotSearched(match.professor, query).length;
 	return [...matches].sort((first, second) => extraNameWords(first) - extraNameWords(second))[0];
 }
-function namesCourseCode(query, courseCode) {
+function queryIsCourseCode(query, courseCode) {
 	return /\d{3}/.test(query) && sharesEveryWord(query, courseCode);
 }
 function closestCourse(matches, query, professors) {
+	const choices = withRenumberedCoursesMerged(courseChoices(matches, query, professors));
+	choices.sort((first, second) => Number(second.codeMatches) - Number(first.codeMatches) || distanceGivenSize(first) - distanceGivenSize(second) || second.lastTaught - first.lastTaught);
+	return choices[0].code;
+}
+function distanceGivenSize(choice) {
+	return choice.closestTitleDistance - Math.log2(1 + choice.students) / 3;
+}
+function courseChoices(matches, query, professors) {
 	const choices = /* @__PURE__ */ new Map();
 	for (const match of matches) {
 		const course = findCourse(professors[match.professor], match.course);
 		const choice = choices.get(match.course) ?? {
 			code: course.code,
 			titles: /* @__PURE__ */ new Set(),
-			codeMatches: namesCourseCode(query, course.code),
-			titleDistance: Infinity,
+			codeMatches: queryIsCourseCode(query, course.code),
+			closestTitleDistance: Infinity,
 			students: 0,
 			lastTaught: 0
 		};
 		choice.titles.add(course.title);
-		choice.titleDistance = Math.min(choice.titleDistance, titleDistance(course.title, query));
+		choice.closestTitleDistance = Math.min(choice.closestTitleDistance, titleDistance(course.title, query));
 		choice.students += countStudents(gradesOf(course.offerings));
-		choice.lastTaught = Math.max(choice.lastTaught, semesterRank(course.offerings[0].semester));
+		choice.lastTaught = Math.max(choice.lastTaught, lastTaughtRank(course));
 		choices.set(match.course, choice);
 	}
-	const distance = (choice) => choice.titleDistance - Math.log2(1 + choice.students) / 3;
-	return withRenumberedCoursesMerged([...choices.values()]).sort((first, second) => Number(second.codeMatches) - Number(first.codeMatches) || distance(first) - distance(second) || second.lastTaught - first.lastTaught)[0].code;
+	return [...choices.values()];
 }
 function withRenumberedCoursesMerged(choices) {
 	const merged = [];
 	const newestFirst = [...choices].sort((first, second) => second.lastTaught - first.lastTaught || second.students - first.students);
 	for (const choice of newestFirst) {
-		const newer = merged.find((kept) => [...choice.titles].some((title) => kept.titles.has(title)));
-		if (newer === void 0) {
+		const sameCourse = merged.find((kept) => sharesATitle(kept, choice));
+		if (sameCourse === void 0) {
 			merged.push({
 				...choice,
 				titles: new Set(choice.titles)
 			});
 			continue;
 		}
-		newer.codeMatches ||= choice.codeMatches;
-		newer.titleDistance = Math.min(newer.titleDistance, choice.titleDistance);
-		newer.students += choice.students;
+		if (choice.codeMatches) sameCourse.codeMatches = true;
+		sameCourse.closestTitleDistance = Math.min(sameCourse.closestTitleDistance, choice.closestTitleDistance);
+		sameCourse.students += choice.students;
 	}
 	return merged;
 }
+function sharesATitle(kept, choice) {
+	return [...choice.titles].some((title) => kept.titles.has(title));
+}
 //#endregion
-//#region src/components/analytics/SubjectPicker.tsx
-function SubjectPicker(t0) {
+//#region src/components/analytics/ItemPicker.tsx
+function ItemPicker(t0) {
 	const $ = (0, import_compiler_runtime.c)(36);
 	const { canAddMore, isAdded, onAdd } = t0;
 	const { professors, searchIndex } = useLookup();
@@ -2532,11 +2800,11 @@ function SubjectPicker(t0) {
 	const results = t1;
 	let t2;
 	if ($[3] !== canAddMore || $[4] !== isAdded || $[5] !== onAdd || $[6] !== professors || $[7] !== query || $[8] !== results) {
-		t2 = function handleSubmit(e) {
-			e.preventDefault();
-			const bestSubject = pageForSearch(query, results, professors);
-			if (bestSubject === null || !canAddMore || isAdded(bestSubject)) return;
-			onAdd(bestSubject);
+		t2 = function handleSubmit(event) {
+			event.preventDefault();
+			const bestItem = pageForSearch(query, results, professors);
+			if (bestItem === null || !canAddMore || isAdded(bestItem)) return;
+			onAdd(bestItem);
 			setQuery("");
 		};
 		$[3] = canAddMore;
@@ -2550,7 +2818,7 @@ function SubjectPicker(t0) {
 	const handleSubmit = t2;
 	let t3;
 	if ($[10] === Symbol.for("react.memo_cache_sentinel")) {
-		t3 = (e_0) => setQuery(e_0.target.value);
+		t3 = (event_0) => setQuery(event_0.target.value);
 		$[10] = t3;
 	} else t3 = $[10];
 	let t4;
@@ -2578,7 +2846,7 @@ function SubjectPicker(t0) {
 	if ($[16] !== canAddMore) {
 		t6 = !canAddMore && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 			className: "text-xs text-zinc-400",
-			children: "That's 8, the most the charts can show. Remove one to add more."
+			children: `That's ${MAX_SERIES}, the most the charts can show. Remove one to add more.`
 		});
 		$[16] = canAddMore;
 		$[17] = t6;
@@ -2668,21 +2936,21 @@ function MatchChoices(t0) {
 		const choices = [
 			{
 				label: "Professor",
-				subject: {
+				item: {
 					type: "professor",
 					professorName: match.professor
 				}
 			},
 			{
 				label: "Whole course",
-				subject: {
+				item: {
 					type: "course",
 					courseCode: match.course
 				}
 			},
 			{
 				label: "This class",
-				subject: {
+				item: {
 					type: "class",
 					professorName: match.professor,
 					courseCode: match.course
@@ -2722,8 +2990,8 @@ function MatchChoices(t0) {
 		t4 = choices.map((choice) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
 			variant: "secondary",
 			className: "text-xs",
-			disabled: !canAddMore || isAdded(choice.subject),
-			onClick: () => onAdd(choice.subject),
+			disabled: !canAddMore || isAdded(choice.item),
+			onClick: () => onAdd(choice.item),
 			children: ["+ ", choice.label]
 		}, choice.label));
 		$[3] = canAddMore;
@@ -2784,7 +3052,7 @@ function AnalyticsMode() {
 	const gradeData = t0;
 	let t1;
 	if ($[3] !== gradeData || $[4] !== page) {
-		t1 = () => seriesFor(subjectsToStartWith(page, gradeData));
+		t1 = () => seriesFor(itemsToStartWith(page, gradeData));
 		$[3] = gradeData;
 		$[4] = page;
 		$[5] = t1;
@@ -2792,6 +3060,8 @@ function AnalyticsMode() {
 	const [seriesList, setSeriesList] = (0, import_react.useState)(t1);
 	const [sidebarWidth] = (0, import_react.useState)(_temp$10);
 	const panelRef = (0, import_react.useRef)(null);
+	const openingMovement = (0, import_react.useRef)(null);
+	const isClosing = (0, import_react.useRef)(false);
 	let t2;
 	if ($[6] !== gradeData || $[7] !== seriesList) {
 		let t3;
@@ -2810,7 +3080,7 @@ function AnalyticsMode() {
 	let t4;
 	if ($[11] === Symbol.for("react.memo_cache_sentinel")) {
 		t3 = () => {
-			slideIn(panelRef.current);
+			openingMovement.current = slideIn(panelRef.current);
 		};
 		t4 = [];
 		$[11] = t3;
@@ -2823,6 +3093,9 @@ function AnalyticsMode() {
 	let t5;
 	if ($[13] !== closeAnalytics || $[14] !== sidebarWidth) {
 		t5 = async function handleClose() {
+			if (isClosing.current) return;
+			isClosing.current = true;
+			await openingMovement.current;
 			await slideOut(panelRef.current, sidebarWidth);
 			closeAnalytics();
 		};
@@ -2833,8 +3106,8 @@ function AnalyticsMode() {
 	const handleClose = t5;
 	let t6;
 	if ($[16] !== handleClose || $[17] !== openPage) {
-		t6 = function openInSidebar(subject) {
-			openPage(subject);
+		t6 = function openInSidebar(item) {
+			openPage(item);
 			handleClose();
 		};
 		$[16] = handleClose;
@@ -2844,16 +3117,16 @@ function AnalyticsMode() {
 	const openInSidebar = t6;
 	let t7;
 	if ($[19] === Symbol.for("react.memo_cache_sentinel")) {
-		t7 = function addSubject(subject_0) {
-			setSeriesList((curr) => withSubjectAdded(curr, subject_0));
+		t7 = function addItem(item_0) {
+			setSeriesList((current) => withItemAdded(current, item_0));
 		};
 		$[19] = t7;
 	} else t7 = $[19];
-	const addSubject = t7;
+	const addItem = t7;
 	let t8;
 	if ($[20] === Symbol.for("react.memo_cache_sentinel")) {
 		t8 = function removeSeries(key) {
-			setSeriesList((curr_0) => curr_0.filter((series_0) => subjectKey(series_0.subject) !== key));
+			setSeriesList((current_0) => current_0.filter((series_0) => itemKey(series_0.item) !== key));
 		};
 		$[20] = t8;
 	} else t8 = $[20];
@@ -2903,19 +3176,19 @@ function AnalyticsMode() {
 		$[28] = seriesData;
 		$[29] = t13;
 	} else t13 = $[29];
-	const t14 = seriesList.length < SERIES_COLORS.length;
+	const t14 = seriesList.length < MAX_SERIES;
 	let t15;
 	if ($[30] !== seriesList) {
-		t15 = (subject_1) => isAdded(seriesList, subject_1);
+		t15 = (item_1) => isAdded(seriesList, item_1);
 		$[30] = seriesList;
 		$[31] = t15;
 	} else t15 = $[31];
 	let t16;
 	if ($[32] !== t14 || $[33] !== t15) {
-		t16 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SubjectPicker, {
+		t16 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ItemPicker, {
 			canAddMore: t14,
 			isAdded: t15,
-			onAdd: addSubject
+			onAdd: addItem
 		});
 		$[32] = t14;
 		$[33] = t15;
@@ -3022,10 +3295,10 @@ function _temp$10() {
 async function slideIn(panel) {
 	const parts = panel.querySelectorAll("[data-reveal]");
 	set(parts, { translateY: 24 });
-	const startWidth = panel.offsetWidth;
-	await setFullScreen(true);
+	const sidebarWidth = panel.offsetWidth;
+	await askPageForFullScreen(true);
 	await animate(panel, {
-		width: [`${startWidth}px`, `${window.innerWidth}px`],
+		width: [`${sidebarWidth}px`, `${window.innerWidth}px`],
 		duration: 500,
 		ease: "outQuart"
 	});
@@ -3049,44 +3322,69 @@ async function slideOut(panel, sidebarWidth) {
 		duration: 400,
 		ease: "inQuart"
 	});
-	await setFullScreen(false);
+	await askPageForFullScreen(false);
+}
+//#endregion
+//#region src/components/BluebookLine.tsx
+function BluebookLine(t0) {
+	const $ = (0, import_compiler_runtime.c)(4);
+	const { bluebook } = t0;
+	if (bluebook.sectionCount === 0) return null;
+	let t1;
+	if ($[0] !== bluebook.instructor) {
+		t1 = formatRating("Bluebook", bluebook.instructor);
+		$[0] = bluebook.instructor;
+		$[1] = t1;
+	} else t1 = $[1];
+	let t2;
+	if ($[2] !== t1) {
+		t2 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "text-zinc-400",
+			children: t1
+		});
+		$[2] = t1;
+		$[3] = t2;
+	} else t2 = $[3];
+	return t2;
 }
 //#endregion
 //#region src/components/GradeBars.tsx
 function GradeBars(t0) {
-	const $ = (0, import_compiler_runtime.c)(19);
+	const $ = (0, import_compiler_runtime.c)(20);
 	const { grades } = t0;
 	let t1;
 	let t2;
 	let t3;
 	let t4;
+	let t5;
+	let t6;
 	if ($[0] !== grades) {
-		t4 = Symbol.for("react.early_return_sentinel");
+		t6 = Symbol.for("react.early_return_sentinel");
 		bb0: {
 			const shares = gradeShares(grades);
 			const tallestPercent = Math.max(...shares.map(_temp$9));
 			if (tallestPercent === 0) {
-				let t5;
-				if ($[5] === Symbol.for("react.memo_cache_sentinel")) {
-					t5 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				let t7;
+				if ($[7] === Symbol.for("react.memo_cache_sentinel")) {
+					t7 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "text-sm text-zinc-500",
 						children: "No grades have been released yet."
 					});
-					$[5] = t5;
-				} else t5 = $[5];
-				t4 = t5;
+					$[7] = t7;
+				} else t7 = $[7];
+				t6 = t7;
 				break bb0;
 			}
-			t3 = "flex flex-col gap-2 rounded-xl bg-zinc-800 p-3";
-			t1 = "flex gap-2";
-			let t5;
-			if ($[6] !== tallestPercent) {
-				t5 = (share_0) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			const studentCount = countStudents(grades, FINISHED_OR_WITHDREW);
+			t4 = "flex flex-col gap-2 rounded-xl bg-zinc-800 p-3";
+			let t7;
+			if ($[8] !== tallestPercent) {
+				t7 = (share_0) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex flex-1 flex-col items-center gap-1",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "text-xs text-zinc-400",
-							children: formatShare(share_0.percent)
+							children: formatStudentPercent(share_0.percent)
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "flex h-16 w-full items-end rounded bg-zinc-700",
@@ -3101,63 +3399,64 @@ function GradeBars(t0) {
 						})
 					]
 				}, share_0.label);
-				$[6] = tallestPercent;
-				$[7] = t5;
-			} else t5 = $[7];
-			t2 = shares.map(t5);
+				$[8] = tallestPercent;
+				$[9] = t7;
+			} else t7 = $[9];
+			const t8 = shares.map(t7);
+			if ($[10] !== t8) {
+				t5 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "flex gap-2",
+					children: t8
+				});
+				$[10] = t8;
+				$[11] = t5;
+			} else t5 = $[11];
+			t1 = "text-xs text-zinc-400";
+			t2 = "Based on ";
+			t3 = studentCount.toLocaleString("en-US");
 		}
 		$[0] = grades;
 		$[1] = t1;
 		$[2] = t2;
 		$[3] = t3;
 		$[4] = t4;
+		$[5] = t5;
+		$[6] = t6;
 	} else {
 		t1 = $[1];
 		t2 = $[2];
 		t3 = $[3];
 		t4 = $[4];
+		t5 = $[5];
+		t6 = $[6];
 	}
-	if (t4 !== Symbol.for("react.early_return_sentinel")) return t4;
-	let t5;
-	if ($[8] !== t1 || $[9] !== t2) {
-		t5 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: t1,
-			children: t2
-		});
-		$[8] = t1;
-		$[9] = t2;
-		$[10] = t5;
-	} else t5 = $[10];
-	let t6;
-	if ($[11] !== grades) {
-		t6 = countStudents(grades, FINISHED_OR_WITHDREW).toLocaleString();
-		$[11] = grades;
-		$[12] = t6;
-	} else t6 = $[12];
+	if (t6 !== Symbol.for("react.early_return_sentinel")) return t6;
 	let t7;
-	if ($[13] !== t6) {
+	if ($[12] !== t1 || $[13] !== t2 || $[14] !== t3) {
 		t7 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-			className: "text-xs text-zinc-400",
+			className: t1,
 			children: [
-				"Based on ",
-				t6,
+				t2,
+				t3,
 				" grades"
 			]
 		});
-		$[13] = t6;
-		$[14] = t7;
-	} else t7 = $[14];
+		$[12] = t1;
+		$[13] = t2;
+		$[14] = t3;
+		$[15] = t7;
+	} else t7 = $[15];
 	let t8;
-	if ($[15] !== t3 || $[16] !== t5 || $[17] !== t7) {
+	if ($[16] !== t4 || $[17] !== t5 || $[18] !== t7) {
 		t8 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: t3,
+			className: t4,
 			children: [t5, t7]
 		});
-		$[15] = t3;
-		$[16] = t5;
-		$[17] = t7;
-		$[18] = t8;
-	} else t8 = $[18];
+		$[16] = t4;
+		$[17] = t5;
+		$[18] = t7;
+		$[19] = t8;
+	} else t8 = $[19];
 	return t8;
 }
 function _temp$9(share) {
@@ -3206,7 +3505,7 @@ function ProfessorStats(t0) {
 	} else t2 = $[4];
 	let t3;
 	if ($[5] !== offerings) {
-		t3 = bluebookOf(offerings);
+		t3 = averageBluebook(offerings);
 		$[5] = offerings;
 		$[6] = t3;
 	} else t3 = $[6];
@@ -3245,7 +3544,7 @@ function BluebookStats(t0) {
 	if (bluebook.sectionCount === 0) {
 		let t1;
 		if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
-			t1 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Unavailable, { children: "No Bluebook evaluations yet" });
+			t1 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Unavailable, { children: "No Bluebook ratings" });
 			$[0] = t1;
 		} else t1 = $[0];
 		return t1;
@@ -3350,7 +3649,7 @@ function RmpStats(t0) {
 	} else t5 = $[10];
 	let t6;
 	if ($[11] !== rmp.wouldTakeAgainPercent) {
-		t6 = formatPercent(rmp.wouldTakeAgainPercent);
+		t6 = formatRatingPercent(rmp.wouldTakeAgainPercent);
 		$[11] = rmp.wouldTakeAgainPercent;
 		$[12] = t6;
 	} else t6 = $[12];
@@ -3647,7 +3946,8 @@ function ClassPage(t0) {
 			className: "text-2xl font-bold",
 			children: [
 				t3,
-				" · ",
+				" ",
+				"· ",
 				course.title
 			]
 		});
@@ -3861,12 +4161,17 @@ function _temp$6(offering) {
 	return offering.syllabi.length > 0;
 }
 function thisCourseFirst(reviews, courseCode) {
+	if (reviews.length < 2) return [...reviews];
 	const courseNumber = courseCode.split(" ")[1];
-	const isThisCourse = (review) => review.course.match(/\d{4}/)?.[0] === courseNumber;
-	return [...reviews].sort((first, second) => Number(isThisCourse(second)) - Number(isThisCourse(first)));
+	function isThisCourse(review) {
+		return review.course.match(/\d{4}/)?.[0] === courseNumber;
+	}
+	const ofThisCourse = reviews.filter(isThisCourse);
+	const ofOtherCourses = reviews.filter((review) => !isThisCourse(review));
+	return [...ofThisCourse, ...ofOtherCourses];
 }
 function SemesterRow(t0) {
-	const $ = (0, import_compiler_runtime.c)(43);
+	const $ = (0, import_compiler_runtime.c)(37);
 	const { offering, courseTitle } = t0;
 	let t1;
 	if ($[0] !== offering.grades) {
@@ -3876,137 +4181,123 @@ function SemesterRow(t0) {
 	} else t1 = $[1];
 	const median = t1;
 	let t2;
+	if ($[2] !== offering) {
+		t2 = averageBluebook([offering]);
+		$[2] = offering;
+		$[3] = t2;
+	} else t2 = $[3];
+	const bluebook = t2;
 	let t3;
 	let t4;
 	let t5;
 	let t6;
 	let t7;
-	if ($[2] !== courseTitle || $[3] !== median || $[4] !== offering) {
-		const bluebook = bluebookOf([offering]);
-		let t10;
+	if ($[4] !== courseTitle || $[5] !== offering.semester || $[6] !== offering.titles) {
 		let t8;
-		let t9;
-		if ($[11] !== courseTitle || $[12] !== offering.semester || $[13] !== offering.titles) {
-			let t11;
-			if ($[19] !== courseTitle) {
-				t11 = (title) => title !== courseTitle;
-				$[19] = courseTitle;
-				$[20] = t11;
-			} else t11 = $[20];
-			const otherTitles = offering.titles.filter(t11);
-			t7 = "flex flex-col gap-1 rounded-xl bg-zinc-800 p-3";
-			t5 = "flex items-start justify-between gap-3";
-			t8 = "flex flex-col";
-			if ($[21] !== offering.semester) {
-				t9 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "font-medium",
-					children: offering.semester
-				});
-				$[21] = offering.semester;
-				$[22] = t9;
-			} else t9 = $[22];
-			t10 = otherTitles.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "text-sm text-zinc-400",
-				children: otherTitles.join(" · ")
+		if ($[12] !== courseTitle) {
+			t8 = (title) => title !== courseTitle;
+			$[12] = courseTitle;
+			$[13] = t8;
+		} else t8 = $[13];
+		const otherTitles = offering.titles.filter(t8);
+		t7 = "flex flex-col gap-1 rounded-xl bg-zinc-800 p-3";
+		t6 = "flex items-start justify-between gap-3";
+		t3 = "flex flex-col";
+		if ($[14] !== offering.semester) {
+			t4 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "font-medium",
+				children: offering.semester
 			});
-			$[11] = courseTitle;
-			$[12] = offering.semester;
-			$[13] = offering.titles;
-			$[14] = t10;
-			$[15] = t5;
-			$[16] = t7;
-			$[17] = t8;
-			$[18] = t9;
-		} else {
-			t10 = $[14];
-			t5 = $[15];
-			t7 = $[16];
-			t8 = $[17];
-			t9 = $[18];
-		}
-		if ($[23] !== t10 || $[24] !== t8 || $[25] !== t9) {
-			t6 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: t8,
-				children: [t9, t10]
-			});
-			$[23] = t10;
-			$[24] = t8;
-			$[25] = t9;
-			$[26] = t6;
-		} else t6 = $[26];
-		t2 = "flex flex-col items-end text-sm";
-		const t11 = median === null ? "No grades yet" : `Median ${median}`;
-		if ($[27] !== t11) {
-			t3 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t11 });
-			$[27] = t11;
-			$[28] = t3;
-		} else t3 = $[28];
-		t4 = bluebook.sectionCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-			className: "text-zinc-400",
-			children: formatRating("Bluebook", bluebook.instructor)
+			$[14] = offering.semester;
+			$[15] = t4;
+		} else t4 = $[15];
+		t5 = otherTitles.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "text-sm text-zinc-400",
+			children: otherTitles.join(" · ")
 		});
-		$[2] = courseTitle;
-		$[3] = median;
-		$[4] = offering;
-		$[5] = t2;
-		$[6] = t3;
-		$[7] = t4;
-		$[8] = t5;
-		$[9] = t6;
-		$[10] = t7;
+		$[4] = courseTitle;
+		$[5] = offering.semester;
+		$[6] = offering.titles;
+		$[7] = t3;
+		$[8] = t4;
+		$[9] = t5;
+		$[10] = t6;
+		$[11] = t7;
 	} else {
-		t2 = $[5];
-		t3 = $[6];
-		t4 = $[7];
-		t5 = $[8];
-		t6 = $[9];
-		t7 = $[10];
+		t3 = $[7];
+		t4 = $[8];
+		t5 = $[9];
+		t6 = $[10];
+		t7 = $[11];
 	}
 	let t8;
-	if ($[29] !== t2 || $[30] !== t3 || $[31] !== t4) {
+	if ($[16] !== t3 || $[17] !== t4 || $[18] !== t5) {
 		t8 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: t2,
-			children: [t3, t4]
+			className: t3,
+			children: [t4, t5]
 		});
-		$[29] = t2;
-		$[30] = t3;
-		$[31] = t4;
-		$[32] = t8;
-	} else t8 = $[32];
-	let t9;
-	if ($[33] !== t5 || $[34] !== t6 || $[35] !== t8) {
-		t9 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: t5,
-			children: [t6, t8]
-		});
-		$[33] = t5;
-		$[34] = t6;
-		$[35] = t8;
-		$[36] = t9;
-	} else t9 = $[36];
+		$[16] = t3;
+		$[17] = t4;
+		$[18] = t5;
+		$[19] = t8;
+	} else t8 = $[19];
+	const t9 = median === null ? "No grades yet" : `Median ${median}`;
 	let t10;
-	if ($[37] !== offering.syllabi) {
-		t10 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SyllabusLinks, { syllabi: offering.syllabi });
-		$[37] = offering.syllabi;
-		$[38] = t10;
-	} else t10 = $[38];
+	if ($[20] !== t9) {
+		t10 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t9 });
+		$[20] = t9;
+		$[21] = t10;
+	} else t10 = $[21];
 	let t11;
-	if ($[39] !== t10 || $[40] !== t7 || $[41] !== t9) {
-		t11 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: t7,
-			children: [t9, t10]
+	if ($[22] !== bluebook) {
+		t11 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BluebookLine, { bluebook });
+		$[22] = bluebook;
+		$[23] = t11;
+	} else t11 = $[23];
+	let t12;
+	if ($[24] !== t10 || $[25] !== t11) {
+		t12 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-col items-end text-sm",
+			children: [t10, t11]
 		});
-		$[39] = t10;
-		$[40] = t7;
-		$[41] = t9;
-		$[42] = t11;
-	} else t11 = $[42];
-	return t11;
+		$[24] = t10;
+		$[25] = t11;
+		$[26] = t12;
+	} else t12 = $[26];
+	let t13;
+	if ($[27] !== t12 || $[28] !== t6 || $[29] !== t8) {
+		t13 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: t6,
+			children: [t8, t12]
+		});
+		$[27] = t12;
+		$[28] = t6;
+		$[29] = t8;
+		$[30] = t13;
+	} else t13 = $[30];
+	let t14;
+	if ($[31] !== offering.syllabi) {
+		t14 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SyllabusLinks, { syllabi: offering.syllabi });
+		$[31] = offering.syllabi;
+		$[32] = t14;
+	} else t14 = $[32];
+	let t15;
+	if ($[33] !== t13 || $[34] !== t14 || $[35] !== t7) {
+		t15 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: t7,
+			children: [t13, t14]
+		});
+		$[33] = t13;
+		$[34] = t14;
+		$[35] = t7;
+		$[36] = t15;
+	} else t15 = $[36];
+	return t15;
 }
 //#endregion
 //#region src/components/ClassCard.tsx
 function ClassCard(t0) {
-	const $ = (0, import_compiler_runtime.c)(35);
+	const $ = (0, import_compiler_runtime.c)(49);
 	const { professor, course, detail } = t0;
 	const { openProfessor, openClass } = useLookup();
 	let t1;
@@ -4017,117 +4308,145 @@ function ClassCard(t0) {
 	} else t1 = $[1];
 	const median = t1;
 	let t2;
-	if ($[2] !== openProfessor || $[3] !== professor.name) {
-		t2 = () => openProfessor(professor.name);
-		$[2] = openProfessor;
-		$[3] = professor.name;
-		$[4] = t2;
-	} else t2 = $[4];
 	let t3;
-	if ($[5] !== professor.name || $[6] !== t2) {
-		t3 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-			variant: "link",
-			className: "font-medium",
-			onClick: t2,
-			children: professor.name
-		});
-		$[5] = professor.name;
-		$[6] = t2;
-		$[7] = t3;
-	} else t3 = $[7];
 	let t4;
-	if ($[8] !== course.code || $[9] !== openClass || $[10] !== professor.name) {
-		t4 = () => openClass(professor.name, course.code);
-		$[8] = course.code;
-		$[9] = openClass;
-		$[10] = professor.name;
-		$[11] = t4;
-	} else t4 = $[11];
 	let t5;
-	if ($[12] !== detail || $[13] !== t4) {
-		t5 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-			variant: "link",
-			className: "text-sm",
-			onClick: t4,
-			children: detail
-		});
-		$[12] = detail;
-		$[13] = t4;
-		$[14] = t5;
-	} else t5 = $[14];
 	let t6;
-	if ($[15] !== t3 || $[16] !== t5) {
-		t6 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "flex flex-col items-start gap-0.5",
-			children: [t3, t5]
-		});
-		$[15] = t3;
-		$[16] = t5;
-		$[17] = t6;
-	} else t6 = $[17];
-	const t7 = median ?? "—";
+	let t7;
+	if ($[2] !== course.code || $[3] !== course.offerings || $[4] !== detail || $[5] !== median || $[6] !== openClass || $[7] !== openProfessor || $[8] !== professor.name) {
+		const bluebook = averageBluebook(course.offerings);
+		t6 = "flex items-center justify-between gap-3 rounded-xl bg-zinc-800 p-3";
+		let t8;
+		if ($[15] !== openProfessor || $[16] !== professor.name) {
+			t8 = () => openProfessor(professor.name);
+			$[15] = openProfessor;
+			$[16] = professor.name;
+			$[17] = t8;
+		} else t8 = $[17];
+		let t9;
+		if ($[18] !== professor.name || $[19] !== t8) {
+			t9 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				variant: "link",
+				className: "font-medium",
+				onClick: t8,
+				children: professor.name
+			});
+			$[18] = professor.name;
+			$[19] = t8;
+			$[20] = t9;
+		} else t9 = $[20];
+		let t10;
+		if ($[21] !== course.code || $[22] !== openClass || $[23] !== professor.name) {
+			t10 = () => openClass(professor.name, course.code);
+			$[21] = course.code;
+			$[22] = openClass;
+			$[23] = professor.name;
+			$[24] = t10;
+		} else t10 = $[24];
+		let t11;
+		if ($[25] !== detail || $[26] !== t10) {
+			t11 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				variant: "link",
+				className: "text-sm",
+				onClick: t10,
+				children: detail
+			});
+			$[25] = detail;
+			$[26] = t10;
+			$[27] = t11;
+		} else t11 = $[27];
+		if ($[28] !== t11 || $[29] !== t9) {
+			t7 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex flex-col items-start gap-0.5",
+				children: [t9, t11]
+			});
+			$[28] = t11;
+			$[29] = t9;
+			$[30] = t7;
+		} else t7 = $[30];
+		t4 = "flex shrink-0 flex-col items-end text-sm";
+		const t12 = median ?? "—";
+		if ($[31] !== t12) {
+			t5 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Median ", t12] });
+			$[31] = t12;
+			$[32] = t5;
+		} else t5 = $[32];
+		t2 = "text-zinc-400";
+		t3 = formatRating("Bluebook", bluebook.instructor);
+		$[2] = course.code;
+		$[3] = course.offerings;
+		$[4] = detail;
+		$[5] = median;
+		$[6] = openClass;
+		$[7] = openProfessor;
+		$[8] = professor.name;
+		$[9] = t2;
+		$[10] = t3;
+		$[11] = t4;
+		$[12] = t5;
+		$[13] = t6;
+		$[14] = t7;
+	} else {
+		t2 = $[9];
+		t3 = $[10];
+		t4 = $[11];
+		t5 = $[12];
+		t6 = $[13];
+		t7 = $[14];
+	}
 	let t8;
-	if ($[18] !== t7) {
-		t8 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Median ", t7] });
-		$[18] = t7;
-		$[19] = t8;
-	} else t8 = $[19];
+	if ($[33] !== t2 || $[34] !== t3) {
+		t8 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: t2,
+			children: t3
+		});
+		$[33] = t2;
+		$[34] = t3;
+		$[35] = t8;
+	} else t8 = $[35];
 	let t9;
-	if ($[20] !== course.offerings) {
-		t9 = formatRating("Bluebook", bluebookOf(course.offerings).instructor);
-		$[20] = course.offerings;
-		$[21] = t9;
-	} else t9 = $[21];
+	if ($[36] !== professor.rmp.rating) {
+		t9 = formatRating("RMP", professor.rmp.rating);
+		$[36] = professor.rmp.rating;
+		$[37] = t9;
+	} else t9 = $[37];
 	let t10;
-	if ($[22] !== t9) {
+	if ($[38] !== t9) {
 		t10 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 			className: "text-zinc-400",
 			children: t9
 		});
-		$[22] = t9;
-		$[23] = t10;
-	} else t10 = $[23];
+		$[38] = t9;
+		$[39] = t10;
+	} else t10 = $[39];
 	let t11;
-	if ($[24] !== professor.rmp.rating) {
-		t11 = formatRating("RMP", professor.rmp.rating);
-		$[24] = professor.rmp.rating;
-		$[25] = t11;
-	} else t11 = $[25];
-	let t12;
-	if ($[26] !== t11) {
-		t12 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-			className: "text-zinc-400",
-			children: t11
-		});
-		$[26] = t11;
-		$[27] = t12;
-	} else t12 = $[27];
-	let t13;
-	if ($[28] !== t10 || $[29] !== t12 || $[30] !== t8) {
-		t13 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "flex shrink-0 flex-col items-end text-sm",
+	if ($[40] !== t10 || $[41] !== t4 || $[42] !== t5 || $[43] !== t8) {
+		t11 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: t4,
 			children: [
+				t5,
 				t8,
-				t10,
-				t12
+				t10
 			]
 		});
-		$[28] = t10;
-		$[29] = t12;
-		$[30] = t8;
-		$[31] = t13;
-	} else t13 = $[31];
-	let t14;
-	if ($[32] !== t13 || $[33] !== t6) {
-		t14 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "flex items-center justify-between gap-3 rounded-xl bg-zinc-800 p-3",
-			children: [t6, t13]
+		$[40] = t10;
+		$[41] = t4;
+		$[42] = t5;
+		$[43] = t8;
+		$[44] = t11;
+	} else t11 = $[44];
+	let t12;
+	if ($[45] !== t11 || $[46] !== t6 || $[47] !== t7) {
+		t12 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: t6,
+			children: [t7, t11]
 		});
-		$[32] = t13;
-		$[33] = t6;
-		$[34] = t14;
-	} else t14 = $[34];
-	return t14;
+		$[45] = t11;
+		$[46] = t6;
+		$[47] = t7;
+		$[48] = t12;
+	} else t12 = $[48];
+	return t12;
 }
 //#endregion
 //#region src/components/CourseStats.tsx
@@ -4143,7 +4462,7 @@ function CourseStats(t0) {
 	const median = t1;
 	let t2;
 	if ($[2] !== median || $[3] !== teachers) {
-		const bluebook = courseBluebook(teachers);
+		const bluebook = medianBluebook(teachers);
 		const rmp = courseRmp(teachers);
 		const t3 = median ?? "No grades yet";
 		let t4;
@@ -4159,7 +4478,7 @@ function CourseStats(t0) {
 			className: "flex flex-col gap-3",
 			children: [
 				t4,
-				bluebook.sectionCount === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Unavailable, { children: "No Bluebook evaluations yet" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(StatGroup, {
+				bluebook.sectionCount === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Unavailable, { children: "No Bluebook ratings" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(StatGroup, {
 					title: "Bluebook",
 					detail: `Median of ${formatCount(bluebook.sectionCount, "section")}`,
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat, {
@@ -4184,7 +4503,7 @@ function CourseStats(t0) {
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat, {
 							label: "Would take again",
-							value: formatPercent(rmp.wouldTakeAgainPercent)
+							value: formatRatingPercent(rmp.wouldTakeAgainPercent)
 						})
 					]
 				})
@@ -4238,6 +4557,12 @@ function CoursePage(t0) {
 			const everyonesGrades = gradesOf(teachers.flatMap(_temp$4));
 			const name = courseName(teachers);
 			const syllabus = latestSyllabus(teachers);
+			const syllabusTeacherLink = syllabus && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				variant: "link",
+				className: "text-sm",
+				onClick: () => openClass(syllabus.teacher.professor.name, courseCode),
+				children: syllabus.teacher.professor.name
+			});
 			t3 = "flex flex-col gap-5";
 			const t9 = name !== null && ` · ${name}`;
 			let t10;
@@ -4268,12 +4593,7 @@ function CoursePage(t0) {
 				title: "Latest syllabus",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LatestSyllabus, {
 					offering: syllabus?.offering,
-					teacher: syllabus && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-						variant: "link",
-						className: "text-sm",
-						onClick: () => openClass(syllabus.teacher.professor.name, courseCode),
-						children: syllabus.teacher.professor.name
-					})
+					teacher: syllabusTeacherLink
 				})
 			});
 			t7 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, {
@@ -4597,7 +4917,7 @@ function ProfessorPage(t0) {
 	return t12;
 }
 function CourseRow(t0) {
-	const $ = (0, import_compiler_runtime.c)(38);
+	const $ = (0, import_compiler_runtime.c)(29);
 	const { professorName, course } = t0;
 	const { openClass } = useLookup();
 	let t1;
@@ -4608,129 +4928,102 @@ function CourseRow(t0) {
 	} else t1 = $[1];
 	const median = t1;
 	let t2;
+	if ($[2] !== course.offerings) {
+		t2 = averageBluebook(course.offerings);
+		$[2] = course.offerings;
+		$[3] = t2;
+	} else t2 = $[3];
+	const bluebook = t2;
+	const semesterCount = course.offerings.length;
+	const latestSemester = course.offerings[0].semester;
 	let t3;
+	if ($[4] !== course.code || $[5] !== openClass || $[6] !== professorName) {
+		t3 = () => openClass(professorName, course.code);
+		$[4] = course.code;
+		$[5] = openClass;
+		$[6] = professorName;
+		$[7] = t3;
+	} else t3 = $[7];
 	let t4;
-	let t5;
+	if ($[8] !== course.code || $[9] !== course.title || $[10] !== t3) {
+		t4 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+			variant: "link",
+			className: "font-medium",
+			onClick: t3,
+			children: [
+				course.code,
+				" · ",
+				course.title
+			]
+		});
+		$[8] = course.code;
+		$[9] = course.title;
+		$[10] = t3;
+		$[11] = t4;
+	} else t4 = $[11];
+	const t5 = semesterCount === 1 ? "semester" : "semesters";
 	let t6;
-	if ($[2] !== course.code || $[3] !== course.offerings || $[4] !== course.title || $[5] !== median || $[6] !== openClass || $[7] !== professorName) {
-		const bluebook = bluebookOf(course.offerings);
-		const semesterCount = course.offerings.length;
-		t5 = "flex items-center justify-between gap-3 rounded-xl bg-zinc-800 p-3";
-		let t7;
-		if ($[13] !== course.code || $[14] !== openClass || $[15] !== professorName) {
-			t7 = () => openClass(professorName, course.code);
-			$[13] = course.code;
-			$[14] = openClass;
-			$[15] = professorName;
-			$[16] = t7;
-		} else t7 = $[16];
-		let t8;
-		if ($[17] !== course.code || $[18] !== course.title || $[19] !== t7) {
-			t8 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-				variant: "link",
-				className: "font-medium",
-				onClick: t7,
-				children: [
-					course.code,
-					" · ",
-					course.title
-				]
-			});
-			$[17] = course.code;
-			$[18] = course.title;
-			$[19] = t7;
-			$[20] = t8;
-		} else t8 = $[20];
-		const t9 = semesterCount === 1 ? "semester" : "semesters";
-		let t10;
-		if ($[21] !== course.offerings[0].semester || $[22] !== semesterCount || $[23] !== t9) {
-			t10 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-				className: "text-xs text-zinc-400",
-				children: [
-					"Latest ",
-					course.offerings[0].semester,
-					" · ",
-					semesterCount,
-					" ",
-					t9
-				]
-			});
-			$[21] = course.offerings[0].semester;
-			$[22] = semesterCount;
-			$[23] = t9;
-			$[24] = t10;
-		} else t10 = $[24];
-		if ($[25] !== t10 || $[26] !== t8) {
-			t6 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex flex-col items-start gap-0.5",
-				children: [t8, t10]
-			});
-			$[25] = t10;
-			$[26] = t8;
-			$[27] = t6;
-		} else t6 = $[27];
-		t2 = "flex shrink-0 flex-col items-end text-sm";
-		const t11 = median ?? "—";
-		if ($[28] !== t11) {
-			t3 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Median ", t11] });
-			$[28] = t11;
-			$[29] = t3;
-		} else t3 = $[29];
-		t4 = bluebook.sectionCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-			className: "text-zinc-400",
-			children: formatRating("Bluebook", bluebook.instructor)
+	if ($[12] !== latestSemester || $[13] !== semesterCount || $[14] !== t5) {
+		t6 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+			className: "text-xs text-zinc-400",
+			children: [
+				"Latest ",
+				latestSemester,
+				" · ",
+				semesterCount,
+				" ",
+				t5
+			]
 		});
-		$[2] = course.code;
-		$[3] = course.offerings;
-		$[4] = course.title;
-		$[5] = median;
-		$[6] = openClass;
-		$[7] = professorName;
-		$[8] = t2;
-		$[9] = t3;
-		$[10] = t4;
-		$[11] = t5;
-		$[12] = t6;
-	} else {
-		t2 = $[8];
-		t3 = $[9];
-		t4 = $[10];
-		t5 = $[11];
-		t6 = $[12];
-	}
+		$[12] = latestSemester;
+		$[13] = semesterCount;
+		$[14] = t5;
+		$[15] = t6;
+	} else t6 = $[15];
 	let t7;
-	if ($[30] !== t2 || $[31] !== t3 || $[32] !== t4) {
+	if ($[16] !== t4 || $[17] !== t6) {
 		t7 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: t2,
-			children: [t3, t4]
+			className: "flex flex-col items-start gap-0.5",
+			children: [t4, t6]
 		});
-		$[30] = t2;
-		$[31] = t3;
-		$[32] = t4;
-		$[33] = t7;
-	} else t7 = $[33];
-	let t8;
-	if ($[34] !== t5 || $[35] !== t6 || $[36] !== t7) {
-		t8 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: t5,
-			children: [t6, t7]
+		$[16] = t4;
+		$[17] = t6;
+		$[18] = t7;
+	} else t7 = $[18];
+	const t8 = median ?? "—";
+	let t9;
+	if ($[19] !== t8) {
+		t9 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Median ", t8] });
+		$[19] = t8;
+		$[20] = t9;
+	} else t9 = $[20];
+	let t10;
+	if ($[21] !== bluebook) {
+		t10 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BluebookLine, { bluebook });
+		$[21] = bluebook;
+		$[22] = t10;
+	} else t10 = $[22];
+	let t11;
+	if ($[23] !== t10 || $[24] !== t9) {
+		t11 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex shrink-0 flex-col items-end text-sm",
+			children: [t9, t10]
 		});
-		$[34] = t5;
-		$[35] = t6;
-		$[36] = t7;
-		$[37] = t8;
-	} else t8 = $[37];
-	return t8;
-}
-//#endregion
-//#region src/utils/links.ts
-var STORE_LINK = "https://chromewebstore.google.com/detail/geiimkdngembhenfhcnbmlfgbclheoek?utm_source=item-share-cb";
-var STORE_REVIEWS_LINK = "https://chromewebstore.google.com/detail/rowdysearch/geiimkdngembhenfhcnbmlfgbclheoek/reviews";
-function syllabusLink(syllabusCode) {
-	return `https://utsa.simplesyllabus.com/en-US/doc/${syllabusCode}`;
-}
-function rmpLink(rmpId) {
-	return `https://www.ratemyprofessors.com/professor/${rmpId}`;
+		$[23] = t10;
+		$[24] = t9;
+		$[25] = t11;
+	} else t11 = $[25];
+	let t12;
+	if ($[26] !== t11 || $[27] !== t7) {
+		t12 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex items-center justify-between gap-3 rounded-xl bg-zinc-800 p-3",
+			children: [t7, t11]
+		});
+		$[26] = t11;
+		$[27] = t7;
+		$[28] = t12;
+	} else t12 = $[28];
+	return t12;
 }
 //#endregion
 //#region src/components/home/ReviewCard.tsx
@@ -4796,6 +5089,9 @@ var SHARE_TITLE = "RowdySearch: grades and ratings for every UTSA professor";
 var SHARE_MESSAGE = "Picking UTSA classes? RowdySearch shows every professor's grade distributions, Bluebook and Rate My Professors ratings, and syllabi right on the registration page. It's a free Chrome extension:";
 var SHARE_TEXT = `${SHARE_MESSAGE} ${STORE_LINK}`;
 var LIGHT_ICON_COLOR = "#d4d4d8";
+function withQuery(base, params) {
+	return `${base}?${Object.entries(params).map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("&")}`;
+}
 var SHARE_TARGETS = [
 	{
 		name: "GroupMe",
@@ -4898,9 +5194,6 @@ var MORE_ICON = {
 	color: LIGHT_ICON_COLOR,
 	path: "M6 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"
 };
-function withQuery(base, params) {
-	return `${base}?${Object.entries(params).map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("&")}`;
-}
 //#endregion
 //#region src/components/home/ShareCard.tsx
 var STATUS_MESSAGE_MS = 4e3;
@@ -4910,11 +5203,13 @@ var SHARE_BUTTON_STYLE = "group flex shrink-0 basis-1/5 snap-start flex-col item
 function ShareCard() {
 	const $ = (0, import_compiler_runtime.c)(8);
 	const [message, setMessage] = (0, import_react.useState)("");
+	const clearTimer = (0, import_react.useRef)(void 0);
 	let t0;
 	if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
 		t0 = function showMessage(text) {
 			setMessage(text);
-			setTimeout(() => setMessage(""), STATUS_MESSAGE_MS);
+			clearTimeout(clearTimer.current);
+			clearTimer.current = setTimeout(() => setMessage(""), STATUS_MESSAGE_MS);
 		};
 		$[0] = t0;
 	} else t0 = $[0];
@@ -4997,9 +5292,11 @@ function ScrollingRow(t0) {
 	if ($[1] === Symbol.for("react.memo_cache_sentinel")) {
 		t2 = function updateArrows() {
 			const row = rowRef.current;
+			const canScrollBack = row.scrollLeft > 1;
+			const canScrollForward = row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
 			setCanScroll({
-				back: row.scrollLeft > 1,
-				forward: row.scrollLeft + row.clientWidth < row.scrollWidth - 1
+				back: canScrollBack,
+				forward: canScrollForward
 			});
 		};
 		$[1] = t2;
@@ -5100,8 +5397,8 @@ function ShareLink(t0) {
 	let t1;
 	if ($[0] !== onMessage || $[1] !== target.name) {
 		t1 = async function copyMessage() {
-			const copied = await copyText(SHARE_TEXT);
-			onMessage(copied ? `Message copied. Paste it in ${target.name}.` : `Copy the link below and paste it in ${target.name}.`);
+			if (await copyText(SHARE_TEXT)) onMessage(`Message copied. Paste it in ${target.name}.`);
+			else onMessage(`Copy the link below and paste it in ${target.name}.`);
 		};
 		$[0] = onMessage;
 		$[1] = target.name;
@@ -5186,7 +5483,7 @@ function CopyLink() {
 	let t0;
 	if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
 		t0 = async function copyLink() {
-			if (await copyText("https://chromewebstore.google.com/detail/geiimkdngembhenfhcnbmlfgbclheoek?utm_source=item-share-cb")) {
+			if (await copyText(STORE_LINK)) {
 				setIsCopied(true);
 				setTimeout(() => setIsCopied(false), COPIED_LABEL_MS);
 			} else linkRef.current.select();
@@ -5222,8 +5519,8 @@ function CopyLink() {
 	} else t3 = $[3];
 	return t3;
 }
-function _temp$3(e) {
-	return e.target.select();
+function _temp$3(event) {
+	return event.target.select();
 }
 //#endregion
 //#region src/components/home/Home.tsx
@@ -5249,54 +5546,86 @@ function Home() {
 //#endregion
 //#region src/components/SearchPage.tsx
 function SearchPage(t0) {
-	const $ = (0, import_compiler_runtime.c)(11);
+	const $ = (0, import_compiler_runtime.c)(22);
 	const { query } = t0;
 	const { professors, searchIndex, updateSearch, openPage } = useLookup();
+	let pageEnterOpens;
 	let t1;
-	if ($[0] !== openPage || $[1] !== professors || $[2] !== query || $[3] !== searchIndex || $[4] !== updateSearch) {
+	if ($[0] !== professors || $[1] !== query || $[2] !== searchIndex) {
 		const results = search(searchIndex, query);
-		const page = pageForSearch(query, results, professors);
-		const handleSubmit = function handleSubmit(e) {
-			e.preventDefault();
-			if (page !== null) openPage(page);
+		pageEnterOpens = pageForSearch(query, results, professors);
+		t1 = withPageFirst(results, pageEnterOpens);
+		$[0] = professors;
+		$[1] = query;
+		$[2] = searchIndex;
+		$[3] = pageEnterOpens;
+		$[4] = t1;
+	} else {
+		pageEnterOpens = $[3];
+		t1 = $[4];
+	}
+	const resultsInOrder = t1;
+	let t2;
+	if ($[5] !== openPage || $[6] !== pageEnterOpens) {
+		t2 = function handleSubmit(event) {
+			event.preventDefault();
+			if (pageEnterOpens !== null) openPage(pageEnterOpens);
 		};
-		let t2;
-		if ($[6] !== updateSearch) {
-			t2 = (e_0) => updateSearch(e_0.target.value);
-			$[6] = updateSearch;
-			$[7] = t2;
-		} else t2 = $[7];
-		let t3;
-		if ($[8] !== query || $[9] !== t2) {
-			t3 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-				autoFocus: true,
-				value: query,
-				onChange: t2,
-				className: "w-full rounded-lg bg-zinc-800 px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-orange-500",
-				placeholder: "Professor, class, or subject"
-			});
-			$[8] = query;
-			$[9] = t2;
-			$[10] = t3;
-		} else t3 = $[10];
-		t1 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "flex flex-col gap-3",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("form", {
-				onSubmit: handleSubmit,
-				children: t3
-			}), query.trim() === "" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Home, {}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SearchResults, {
-				query,
-				results: withPageFirst(results, page)
-			})]
+		$[5] = openPage;
+		$[6] = pageEnterOpens;
+		$[7] = t2;
+	} else t2 = $[7];
+	const handleSubmit = t2;
+	let t3;
+	if ($[8] !== updateSearch) {
+		t3 = (event_0) => updateSearch(event_0.target.value);
+		$[8] = updateSearch;
+		$[9] = t3;
+	} else t3 = $[9];
+	let t4;
+	if ($[10] !== query || $[11] !== t3) {
+		t4 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+			autoFocus: true,
+			value: query,
+			onChange: t3,
+			className: "w-full rounded-lg bg-zinc-800 px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-orange-500",
+			placeholder: "Professor, class, or subject"
 		});
-		$[0] = openPage;
-		$[1] = professors;
-		$[2] = query;
-		$[3] = searchIndex;
-		$[4] = updateSearch;
-		$[5] = t1;
-	} else t1 = $[5];
-	return t1;
+		$[10] = query;
+		$[11] = t3;
+		$[12] = t4;
+	} else t4 = $[12];
+	let t5;
+	if ($[13] !== handleSubmit || $[14] !== t4) {
+		t5 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("form", {
+			onSubmit: handleSubmit,
+			children: t4
+		});
+		$[13] = handleSubmit;
+		$[14] = t4;
+		$[15] = t5;
+	} else t5 = $[15];
+	let t6;
+	if ($[16] !== query || $[17] !== resultsInOrder) {
+		t6 = query.trim() === "" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Home, {}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SearchResults, {
+			query,
+			results: resultsInOrder
+		});
+		$[16] = query;
+		$[17] = resultsInOrder;
+		$[18] = t6;
+	} else t6 = $[18];
+	let t7;
+	if ($[19] !== t5 || $[20] !== t6) {
+		t7 = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-col gap-3",
+			children: [t5, t6]
+		});
+		$[19] = t5;
+		$[20] = t6;
+		$[21] = t7;
+	} else t7 = $[21];
+	return t7;
 }
 function SearchResults(t0) {
 	const $ = (0, import_compiler_runtime.c)(13);
@@ -5372,7 +5701,9 @@ function SearchResults(t0) {
 function pageForSection(section, searchIndex) {
 	const name = firstAndLastName(section.instructor);
 	const professorMatches = search(searchIndex, name).filter((match) => sharesEveryWord(name, match.professor));
-	const classMatch = professorMatches.find((match) => sharesEveryWord(section.courseCode, match.course));
+	const classMatch = professorMatches.find((match) => {
+		return sharesEveryWord(section.courseCode, match.course);
+	});
 	if (classMatch) return {
 		type: "class",
 		professorName: classMatch.professor,
@@ -5398,7 +5729,7 @@ var HOME_PAGE = {
 	query: ""
 };
 function LookupProvider(t0) {
-	const $ = (0, import_compiler_runtime.c)(26);
+	const $ = (0, import_compiler_runtime.c)(24);
 	const { gradeData, children } = t0;
 	let t1;
 	if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
@@ -5415,12 +5746,13 @@ function LookupProvider(t0) {
 				if (window.location.hash === "") return;
 				try {
 					const page = pageForSection(readSection(window.location.hash.slice(1)), gradeData.searchIndex);
-					setPages((curr) => [...curr, page]);
+					setPages((openPages) => [...openPages, page]);
 					window.scrollTo(0, 0);
 				} catch (t4) {
 					console.warn("RowdySearch: couldn't open the section in the address.", t4);
 				}
-				window.history.replaceState(null, "", window.location.pathname + window.location.search);
+				const addressWithoutHash = window.location.pathname + window.location.search;
+				window.history.replaceState(null, "", addressWithoutHash);
 			};
 			openSectionFromAddress();
 			window.addEventListener("hashchange", openSectionFromAddress);
@@ -5447,7 +5779,7 @@ function LookupProvider(t0) {
 	let t5;
 	if ($[5] === Symbol.for("react.memo_cache_sentinel")) {
 		t5 = function openPage(page_0) {
-			changePages((curr_0) => [...curr_0, page_0]);
+			changePages((openPages_0) => [...openPages_0, page_0]);
 		};
 		$[5] = t5;
 	} else t5 = $[5];
@@ -5455,7 +5787,7 @@ function LookupProvider(t0) {
 	let t6;
 	if ($[6] === Symbol.for("react.memo_cache_sentinel")) {
 		t6 = function replaceCurrentPage(page_1) {
-			setPages((curr_1) => [...curr_1.slice(0, -1), page_1]);
+			setPages((openPages_1) => [...openPages_1.slice(0, -1), page_1]);
 		};
 		$[6] = t6;
 	} else t6 = $[6];
@@ -5476,98 +5808,93 @@ function LookupProvider(t0) {
 		$[8] = t8;
 	} else t8 = $[8];
 	const goHome = t8;
-	let t9;
-	if ($[9] !== pages) {
-		t9 = pages.at(-1);
-		$[9] = pages;
-		$[10] = t9;
-	} else t9 = $[10];
-	const t10 = pages.length > 1;
+	const currentPage = pages[pages.length - 1];
+	const t9 = pages.length > 1;
+	let t10;
 	let t11;
 	let t12;
-	if ($[11] === Symbol.for("react.memo_cache_sentinel")) {
-		t11 = () => setIsAnalyticsOpen(true);
-		t12 = () => setIsAnalyticsOpen(false);
-		$[11] = t11;
-		$[12] = t12;
-	} else {
-		t11 = $[11];
-		t12 = $[12];
-	}
 	let t13;
-	let t14;
-	let t15;
-	let t16;
-	if ($[13] === Symbol.for("react.memo_cache_sentinel")) {
-		t13 = (query) => replaceCurrentPage({
-			type: "search",
-			query
-		});
-		t14 = (professorName) => openPage({
+	if ($[9] === Symbol.for("react.memo_cache_sentinel")) {
+		t10 = (professorName) => openPage({
 			type: "professor",
 			professorName
 		});
-		t15 = (professorName_0, courseCode) => openPage({
+		t11 = (professorName_0, courseCode) => openPage({
 			type: "class",
 			professorName: professorName_0,
 			courseCode
 		});
-		t16 = (courseCode_0) => openPage({
+		t12 = (courseCode_0) => openPage({
 			type: "course",
 			courseCode: courseCode_0
 		});
-		$[13] = t13;
-		$[14] = t14;
-		$[15] = t15;
-		$[16] = t16;
+		t13 = (query) => replaceCurrentPage({
+			type: "search",
+			query
+		});
+		$[9] = t10;
+		$[10] = t11;
+		$[11] = t12;
+		$[12] = t13;
 	} else {
-		t13 = $[13];
-		t14 = $[14];
-		t15 = $[15];
-		t16 = $[16];
+		t10 = $[9];
+		t11 = $[10];
+		t12 = $[11];
+		t13 = $[12];
 	}
-	let t17;
-	if ($[17] !== gradeData.professors || $[18] !== gradeData.searchIndex || $[19] !== isAnalyticsOpen || $[20] !== t10 || $[21] !== t9) {
-		t17 = {
-			page: t9,
-			canGoBack: t10,
-			isAnalyticsOpen,
-			openAnalytics: t11,
-			closeAnalytics: t12,
-			professors: gradeData.professors,
-			searchIndex: gradeData.searchIndex,
+	let t14;
+	let t15;
+	if ($[13] === Symbol.for("react.memo_cache_sentinel")) {
+		t14 = () => setIsAnalyticsOpen(true);
+		t15 = () => setIsAnalyticsOpen(false);
+		$[13] = t14;
+		$[14] = t15;
+	} else {
+		t14 = $[13];
+		t15 = $[14];
+	}
+	let t16;
+	if ($[15] !== currentPage || $[16] !== gradeData.professors || $[17] !== gradeData.searchIndex || $[18] !== isAnalyticsOpen || $[19] !== t9) {
+		t16 = {
+			page: currentPage,
+			canGoBack: t9,
 			goBack,
 			goHome,
 			openPage,
+			openProfessor: t10,
+			openClass: t11,
+			openCourse: t12,
 			updateSearch: t13,
-			openProfessor: t14,
-			openClass: t15,
-			openCourse: t16
+			professors: gradeData.professors,
+			searchIndex: gradeData.searchIndex,
+			isAnalyticsOpen,
+			openAnalytics: t14,
+			closeAnalytics: t15
 		};
-		$[17] = gradeData.professors;
-		$[18] = gradeData.searchIndex;
-		$[19] = isAnalyticsOpen;
-		$[20] = t10;
-		$[21] = t9;
-		$[22] = t17;
-	} else t17 = $[22];
-	let t18;
-	if ($[23] !== children || $[24] !== t17) {
-		t18 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LookupContext, {
-			value: t17,
+		$[15] = currentPage;
+		$[16] = gradeData.professors;
+		$[17] = gradeData.searchIndex;
+		$[18] = isAnalyticsOpen;
+		$[19] = t9;
+		$[20] = t16;
+	} else t16 = $[20];
+	let t17;
+	if ($[21] !== children || $[22] !== t16) {
+		t17 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LookupContext, {
+			value: t16,
 			children
 		});
-		$[23] = children;
-		$[24] = t17;
-		$[25] = t18;
-	} else t18 = $[25];
-	return t18;
+		$[21] = children;
+		$[22] = t16;
+		$[23] = t17;
+	} else t17 = $[23];
+	return t17;
 }
 function _temp2$1() {
 	return [HOME_PAGE];
 }
-function _temp$2(curr_2) {
-	return curr_2.length > 1 ? curr_2.slice(0, -1) : curr_2;
+function _temp$2(openPages_2) {
+	return openPages_2.length > 1 ? openPages_2.slice(0, -1) : openPages_2;
 }
 function readSection(text) {
 	const section = JSON.parse(decodeURIComponent(text));
@@ -5575,101 +5902,11 @@ function readSection(text) {
 	return section;
 }
 //#endregion
-//#region src/utils/gradeData.ts
-function readProfessors(rawData) {
-	if (typeof rawData !== "object" || rawData === null) throw new Error("The professors file isn't a list of professors");
-	const professors = {};
-	const skipped = [];
-	for (const [name, rawProfessor] of Object.entries(rawData)) try {
-		professors[name] = readProfessor(name, rawProfessor);
-	} catch {
-		skipped.push(name);
-	}
-	if (skipped.length > 0) console.warn(`RowdySearch: left out ${skipped.length} professors with broken data:`, skipped);
-	return professors;
-}
-function readProfessor(name, rawProfessor) {
-	const courses = Object.entries(rawProfessor.courses).flatMap(([code, rawCourse]) => {
-		try {
-			const course = readCourse(code, rawCourse);
-			return course.offerings.length > 0 ? [course] : [];
-		} catch {
-			console.warn(`RowdySearch: left out ${name}'s ${code}, its data is broken.`);
-			return [];
-		}
-	});
-	if (courses.length === 0) throw new Error(`${name} has no courses`);
-	const rmpProfiles = Array.isArray(rawProfessor.rmp) ? rawProfessor.rmp : [];
-	return {
-		name,
-		department: readDepartment(rawProfessor.department) ?? rmpProfiles[0]?.department ?? null,
-		rmp: readRmp(rmpProfiles),
-		courses: courses.sort((first, second) => lastTaughtRank(second) - lastTaughtRank(first))
-	};
-}
-function readDepartment(department) {
-	return typeof department === "string" && department !== "" ? department : null;
-}
-function readCourse(code, rawCourse) {
-	const offerings = Object.entries(rawCourse.semesters).map(([semester, sections]) => readOffering(semester, sections));
-	return {
-		code,
-		title: rawCourse.courseName,
-		offerings: offerings.sort((first, second) => semesterRank(second.semester) - semesterRank(first.semester))
-	};
-}
-function lastTaughtRank(course) {
-	return semesterRank(course.offerings[0].semester);
-}
-function readOffering(semester, sections) {
-	return {
-		semester,
-		titles: [...new Set(sections.map((section) => section.title))],
-		syllabi: sections.flatMap(readSyllabus),
-		evaluations: sections.flatMap(readEvaluation),
-		grades: addGrades(sections.map(readGradeCounts))
-	};
-}
-function readSyllabus({ section, syllabusCode }) {
-	return syllabusCode === null ? [] : [{
-		section,
-		link: syllabusLink(syllabusCode)
-	}];
-}
-function readEvaluation({ instructorEvaluation, courseEvaluation }) {
-	if (typeof instructorEvaluation !== "number" || typeof courseEvaluation !== "number") return [];
-	return [{
-		instructor: instructorEvaluation,
-		course: courseEvaluation
-	}];
-}
-function readGradeCounts(section) {
-	const counts = emptyGradeCounts();
-	for (const grade of GRADES) {
-		const count = section.grades?.[grade];
-		counts[grade] = typeof count === "number" ? count : 0;
-	}
-	return counts;
-}
-function readRmp(profiles) {
-	const numbersOf = (read) => profiles.map(read).filter((value) => typeof value === "number");
-	return {
-		rating: average(numbersOf((profile) => profile.avgRating)),
-		difficulty: average(numbersOf((profile) => profile.avgDifficulty)),
-		wouldTakeAgainPercent: average(numbersOf((profile) => profile.wouldTakeAgainPercent)),
-		profiles: profiles.map((profile) => ({
-			department: profile.department,
-			link: rmpLink(profile.rmpId)
-		})),
-		reviews: profiles.flatMap((profile) => Array.isArray(profile.recentReviews) ? profile.recentReviews : [])
-	};
-}
-//#endregion
 //#region src/hooks/useGradeData.ts
 var PROFESSORS_URL = "../data/professors.json";
-var RETRY_DELAYS = [1e3, 3e3];
-var GIVE_UP_AFTER = 2e4;
-var SLOW_AFTER = 8e3;
+var SLOW_AFTER_MS = 8e3;
+var GIVE_UP_AFTER_MS = 2e4;
+var RETRY_DELAYS_MS = [1e3, 3e3];
 function useGradeData() {
 	const $ = (0, import_compiler_runtime.c)(7);
 	let t0;
@@ -5681,16 +5918,16 @@ function useGradeData() {
 		$[0] = t0;
 	} else t0 = $[0];
 	const [state, setState] = (0, import_react.useState)(t0);
-	const [timesRetried, setTimesRetried] = (0, import_react.useState)(0);
+	const [tryAgainClicks, setTryAgainClicks] = (0, import_react.useState)(0);
 	let t1;
 	let t2;
-	if ($[1] !== timesRetried) {
+	if ($[1] !== tryAgainClicks) {
 		t1 = () => {
 			const stop = new AbortController();
 			const slowTimer = setTimeout(() => setState({
 				status: "loading",
 				isSlow: true
-			}), SLOW_AFTER);
+			}), SLOW_AFTER_MS);
 			loadWithRetries(stop.signal).then((gradeData) => setState({
 				status: "ready",
 				gradeData
@@ -5699,7 +5936,7 @@ function useGradeData() {
 				console.error("RowdySearch: couldn't load the professors.", error);
 				setState({
 					status: "failed",
-					triedByHand: timesRetried > 0
+					triedByHand: tryAgainClicks > 0
 				});
 			}).finally(() => clearTimeout(slowTimer));
 			return () => {
@@ -5707,8 +5944,8 @@ function useGradeData() {
 				clearTimeout(slowTimer);
 			};
 		};
-		t2 = [timesRetried];
-		$[1] = timesRetried;
+		t2 = [tryAgainClicks];
+		$[1] = tryAgainClicks;
 		$[2] = t1;
 		$[3] = t2;
 	} else {
@@ -5718,21 +5955,21 @@ function useGradeData() {
 	(0, import_react.useEffect)(t1, t2);
 	let t3;
 	if ($[4] === Symbol.for("react.memo_cache_sentinel")) {
-		t3 = function retry() {
+		t3 = function tryAgain() {
 			setState({
 				status: "loading",
 				isSlow: false
 			});
-			setTimesRetried(_temp$1);
+			setTryAgainClicks(_temp$1);
 		};
 		$[4] = t3;
 	} else t3 = $[4];
-	const retry = t3;
+	const tryAgain = t3;
 	let t4;
 	if ($[5] !== state) {
 		t4 = {
 			state,
-			retry
+			tryAgain
 		};
 		$[5] = state;
 		$[6] = t4;
@@ -5743,16 +5980,20 @@ function _temp$1(count) {
 	return count + 1;
 }
 async function loadWithRetries(signal) {
-	for (let attempt = 0;; attempt++) try {
+	for (let retriesSoFar = 0; retriesSoFar < RETRY_DELAYS_MS.length; retriesSoFar++) try {
 		return await loadGradeData(signal);
 	} catch (error) {
-		if (signal.aborted || attempt === RETRY_DELAYS.length) throw error;
-		console.warn(`RowdySearch: loading the professors failed, trying again (${attempt + 1} of ${RETRY_DELAYS.length}).`, error);
-		await wait(RETRY_DELAYS[attempt], signal);
+		if (signal.aborted) throw error;
+		const tryNumber = `${retriesSoFar + 1} of ${RETRY_DELAYS_MS.length}`;
+		console.warn(`RowdySearch: loading the professors failed, trying again (${tryNumber}).`, error);
+		await wait(RETRY_DELAYS_MS[retriesSoFar], signal);
 	}
+	return await loadGradeData(signal);
 }
 async function loadGradeData(signal) {
-	const response = await fetch(PROFESSORS_URL, { signal: AbortSignal.any([signal, AbortSignal.timeout(GIVE_UP_AFTER)]) });
+	const tookTooLong = AbortSignal.timeout(GIVE_UP_AFTER_MS);
+	const stoppedOrTookTooLong = AbortSignal.any([signal, tookTooLong]);
+	const response = await fetch(PROFESSORS_URL, { signal: stoppedOrTookTooLong });
 	if (!response.ok) throw new Error(`${PROFESSORS_URL} answered ${response.status}`);
 	const professors = readProfessors(await response.json());
 	if (Object.keys(professors).length === 0) throw new Error(`${PROFESSORS_URL} has no professors in it`);
@@ -5774,7 +6015,7 @@ function wait(milliseconds, signal) {
 //#region src/App.tsx
 function App() {
 	const $ = (0, import_compiler_runtime.c)(12);
-	const { state, retry } = useGradeData();
+	const { state, tryAgain } = useGradeData();
 	if (state.status === "loading") {
 		let t0;
 		if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
@@ -5782,16 +6023,16 @@ function App() {
 			$[0] = t0;
 		} else t0 = $[0];
 		let t1;
-		if ($[1] !== retry || $[2] !== state.isSlow) {
+		if ($[1] !== state.isSlow || $[2] !== tryAgain) {
 			t1 = state.isSlow && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "text-sm",
 				children: "This is taking longer than usual."
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-				onClick: retry,
+				onClick: tryAgain,
 				children: "Try again"
 			})] });
-			$[1] = retry;
-			$[2] = state.isSlow;
+			$[1] = state.isSlow;
+			$[2] = tryAgain;
 			$[3] = t1;
 		} else t1 = $[3];
 		let t2;
@@ -5804,14 +6045,14 @@ function App() {
 	}
 	if (state.status === "failed") {
 		let t0;
-		if ($[6] !== retry || $[7] !== state.triedByHand) {
+		if ($[6] !== state.triedByHand || $[7] !== tryAgain) {
 			t0 = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusScreen, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Problem, {
 				message: "RowdySearch couldn't load its professor data.",
-				onRetry: retry,
+				onRetry: tryAgain,
 				offerReload: state.triedByHand
 			}) });
-			$[6] = retry;
-			$[7] = state.triedByHand;
+			$[6] = state.triedByHand;
+			$[7] = tryAgain;
 			$[8] = t0;
 		} else t0 = $[8];
 		return t0;
@@ -5940,7 +6181,7 @@ function AnalyticsCrashed() {
 	return t4;
 }
 function _temp3() {
-	setFullScreen(false);
+	askPageForFullScreen(false);
 }
 function CurrentPage() {
 	const $ = (0, import_compiler_runtime.c)(9);

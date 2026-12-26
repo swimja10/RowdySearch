@@ -12,8 +12,8 @@ async function readBannerResultsSection(cellUnder) {
 	};
 }
 function primaryInstructor(instructorCell) {
-	const names = [...instructorCell.querySelectorAll("a")];
-	return (names.find((name) => name.nextSibling?.textContent?.includes("Primary")) ?? names[0])?.textContent?.trim() ?? "";
+	const nameLinks = [...instructorCell.querySelectorAll("a")];
+	return (nameLinks.find((link) => link.nextSibling?.textContent?.includes("Primary")) ?? nameLinks[0])?.textContent?.trim() ?? "";
 }
 //#endregion
 //#region src/content/bannerSummary.ts
@@ -26,15 +26,16 @@ var FACULTY_URL = "/StudentRegistrationSsb/ssb/searchResults/getFacultyMeetingTi
 async function readBannerSection(cellUnder) {
 	const courseCode = cellUnder("Details").textContent.split(",")[0].trim();
 	const crn = cellUnder("CRN").textContent.trim();
+	const term = (cellUnder("Title").querySelector("a")?.dataset.attributes ?? "").split(",")[0];
 	return {
-		instructor: await instructorOf(cellUnder("Title").querySelector("a")?.dataset.attributes?.split(",")[0] ?? "", crn),
+		instructor: await instructorOf(term, crn),
 		courseCode
 	};
 }
 async function instructorOf(term, crn) {
 	try {
-		const faculty = (await (await fetch(`${FACULTY_URL}?term=${term}&courseReferenceNumber=${crn}`, { headers: { "X-Synchronizer-Token": synchronizerToken() } })).json()).fmt.flatMap((meeting) => meeting.faculty);
-		return (faculty.find((teacher) => teacher.primaryIndicator) ?? faculty[0])?.displayName ?? "";
+		const instructors = (await (await fetch(`${FACULTY_URL}?term=${term}&courseReferenceNumber=${crn}`, { headers: { "X-Synchronizer-Token": synchronizerToken() } })).json()).fmt.flatMap((meetingTime) => meetingTime.faculty);
+		return (instructors.find((instructor) => instructor.primaryIndicator) ?? instructors[0])?.displayName ?? "";
 	} catch {
 		return "";
 	}
@@ -51,7 +52,7 @@ var STYLES = `
   .${SEARCH_BUTTON_CLASS}:active { background: #2a5288 !important; }
   .${TAB_CLASS}:hover { background: #f97316 !important; }
   .${TAB_CLASS}:active { background: #fb923c !important; }
-  [role="tooltip"]:has(.${SEARCH_BUTTON_CLASS}) { display: none !important; }
+  ${`[role="tooltip"]:has(.${SEARCH_BUTTON_CLASS}) { display: none !important; }`}
 `;
 function addPageStyles() {
 	const style = document.createElement("style");
@@ -67,9 +68,12 @@ var SCHEDULE_PLANNER_COLUMNS = [
 ];
 async function readSchedulePlannerSection(cellUnder) {
 	const instructorCell = cellUnder("Instructor");
+	const firstInstructor = instructorCell.querySelector("span") ?? instructorCell;
+	const subject = cellUnder("Subject").textContent.trim();
+	const courseNumber = cellUnder("Course").textContent.trim();
 	return {
-		instructor: (instructorCell.querySelector("span") ?? instructorCell).textContent.trim(),
-		courseCode: `${cellUnder("Subject").textContent.trim()} ${cellUnder("Course").textContent.trim()}`
+		instructor: firstInstructor.textContent.trim(),
+		courseCode: `${subject} ${courseNumber}`
 	};
 }
 //#endregion
@@ -89,7 +93,7 @@ function addSidebar() {
 	document.body.append(sidebar, sidebarTab);
 }
 function openSidebar() {
-	if (sidebar.src === "") sidebar.src = SIDEBAR_URL;
+	loadSidebarIfNeeded();
 	setSidebarOpen(true);
 }
 function showInSidebar(section) {
@@ -97,8 +101,11 @@ function showInSidebar(section) {
 	setSidebarOpen(true);
 }
 function toggleSidebar() {
-	if (sidebar.src === "") sidebar.src = SIDEBAR_URL;
+	loadSidebarIfNeeded();
 	setSidebarOpen(sidebar.style.display === "none");
+}
+function loadSidebarIfNeeded() {
+	if (sidebar.src === "") sidebar.src = SIDEBAR_URL;
 }
 function setSidebarOpen(isOpen) {
 	sidebar.style.display = isOpen ? "block" : "none";
@@ -108,7 +115,7 @@ function setSidebarOpen(isOpen) {
 function handleSidebarMessage(event) {
 	if (event.source !== sidebar.contentWindow) return;
 	const message = event.data;
-	if (message?.rowdySearch === "fullScreen") setFullScreen(message.isFullScreen);
+	if (message?.rowdySearch === "fullScreen") setSidebarFullScreen(message.isFullScreen);
 	if (message?.rowdySearch === "close") setSidebarOpen(false);
 }
 function handleToolbarMessage(message, _sender, sendResponse) {
@@ -116,7 +123,7 @@ function handleToolbarMessage(message, _sender, sendResponse) {
 	toggleSidebar();
 	sendResponse("done");
 }
-function setFullScreen(isFullScreen) {
+function setSidebarFullScreen(isFullScreen) {
 	sidebar.style.width = isFullScreen ? "100vw" : SIDEBAR_WIDTH;
 	sidebar.style.boxShadow = isFullScreen ? "none" : SIDEBAR_SHADOW;
 	sidebar.style.background = isFullScreen ? "transparent" : SIDEBAR_BACKGROUND;
@@ -178,23 +185,28 @@ function addSearchButtons(table, { readSection, takeOverColumn }) {
 }
 function addColumn(table, readSection) {
 	const headerRow = table.tHead.rows[0];
-	const titles = columnTitles(table).filter((title) => title !== COLUMN_TITLE);
-	const styleColumn = titles.findLastIndex((title) => title !== "");
-	if (headerRow.cells.length === titles.length) headerRow.append(cellLike(headerRow.cells[styleColumn], COLUMN_TITLE));
-	for (const body of table.tBodies) for (const row of body.rows) if (row.cells.length === titles.length) {
-		const cell = cellLike(row.cells[styleColumn], "");
-		cell.append(searchButton(row, titles, readSection));
-		row.append(cell);
-	} else stretchAcrossTable(row, titles.length + 1);
+	const siteTitles = columnTitles(table).filter((title) => title !== COLUMN_TITLE);
+	const columnToCopyStyleFrom = siteTitles.findLastIndex((title) => title !== "");
+	if (headerRow.cells.length === siteTitles.length) headerRow.append(cellLike(headerRow.cells[columnToCopyStyleFrom], COLUMN_TITLE));
+	for (const body of table.tBodies) for (const row of body.rows) {
+		const isCourseRowWithoutButton = row.cells.length === siteTitles.length;
+		const isSpanningRow = row.cells.length < siteTitles.length;
+		if (isCourseRowWithoutButton) {
+			const cell = cellLike(row.cells[columnToCopyStyleFrom], "");
+			cell.append(searchButtonForRow(row, siteTitles, readSection));
+			row.append(cell);
+		} else if (isSpanningRow) stretchAcrossTable(row, siteTitles.length + 1);
+	}
 }
 function fillColumn(table, takenTitle, readSection) {
 	const titles = columnTitles(table);
-	const column = titles.findIndex((title) => title === takenTitle || title === COLUMN_TITLE);
-	if (column === -1) return;
-	retitle(table.tHead.rows[0].cells[column], takenTitle, COLUMN_TITLE);
+	const buttonColumn = titles.findIndex((title) => title === takenTitle || title === COLUMN_TITLE);
+	if (buttonColumn === -1) return;
+	retitle(table.tHead.rows[0].cells[buttonColumn], takenTitle, COLUMN_TITLE);
 	for (const body of table.tBodies) for (const row of body.rows) {
-		const cell = row.cells[column];
-		if (row.cells.length === titles.length && !cell.querySelector(`.rowdysearch-search-button`)) cell.prepend(searchButton(row, titles, readSection));
+		if (!(row.cells.length === titles.length)) continue;
+		const cell = row.cells[buttonColumn];
+		if (!(cell.querySelector(`.rowdysearch-search-button`) !== null)) cell.prepend(searchButtonForRow(row, titles, readSection));
 	}
 }
 function columnTitles(table) {
@@ -202,9 +214,9 @@ function columnTitles(table) {
 	if (!headerRow) return [];
 	return [...headerRow.cells].map((cell) => cell.textContent.trim());
 }
-function searchButton(row, titles, readSection) {
+function searchButtonForRow(row, titles, readSection) {
 	const cellUnder = (columnTitle) => row.cells[titles.indexOf(columnTitle)];
-	const button = createSearchButton();
+	const button = styledSearchButton();
 	button.addEventListener("click", async () => {
 		try {
 			showInSidebar(await readSection(cellUnder));
@@ -216,12 +228,12 @@ function searchButton(row, titles, readSection) {
 	return button;
 }
 function retitle(headerCell, from, to) {
-	const texts = document.createTreeWalker(headerCell, NodeFilter.SHOW_TEXT);
-	while (texts.nextNode()) {
-		const text = texts.currentNode;
-		if (text.textContent.trim() !== from) continue;
-		text.textContent = to;
-		if (text.parentElement?.title === from) text.parentElement.title = to;
+	const textNodes = document.createTreeWalker(headerCell, NodeFilter.SHOW_TEXT);
+	while (textNodes.nextNode()) {
+		const textNode = textNodes.currentNode;
+		if (textNode.textContent.trim() !== from) continue;
+		textNode.textContent = to;
+		if (textNode.parentElement?.title === from) textNode.parentElement.title = to;
 	}
 }
 function stretchAcrossTable(row, columnCount) {
@@ -236,7 +248,7 @@ function cellLike(template, text) {
 	cell.textContent = text;
 	return cell;
 }
-function createSearchButton() {
+function styledSearchButton() {
 	const button = document.createElement("button");
 	button.type = "button";
 	button.textContent = "Search";
@@ -270,6 +282,7 @@ var SEARCHABLE_TABLES = [
 		takeOverColumn: BANNER_RESULTS_BUTTON_COLUMN
 	}
 ];
+var brokenTables = /* @__PURE__ */ new WeakSet();
 addPageStyles();
 addSidebar();
 addAllSearchButtons();
@@ -277,7 +290,6 @@ new MutationObserver(addAllSearchButtons).observe(document.body, {
 	childList: true,
 	subtree: true
 });
-var brokenTables = /* @__PURE__ */ new WeakSet();
 function addAllSearchButtons() {
 	for (const searchableTable of SEARCHABLE_TABLES) for (const table of tablesWithColumns(searchableTable.columns)) try {
 		addSearchButtons(table, searchableTable);
