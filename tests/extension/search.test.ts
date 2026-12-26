@@ -107,6 +107,8 @@ const SEARCHES: Record<string, Record<string, string[]>> = {
     "diff eq": ["EGR 3423"],
     ai: ["CS 3793"],
     orgo: ["CHE 2603"],
+    "Desai ai": ["Kevin Desai · CS 3793"],
+    "Korkmaz os": ["Turgay Korkmaz · CS 3733"],
   },
   typos: {
     "calclus 1": ["MAT 1213"],
@@ -136,6 +138,10 @@ const SEARCHES: Record<string, Record<string, string[]>> = {
   "names that look like course words": {
     marketing: ["MKT 3013"],
     "web development": ["CS 4413"],
+  },
+  'names that look like little words ("and", "to") in a title': {
+    "Andy Rodriguez": ["Andrew Rodriguez"],
+    "Tom Crowell": ["Thomas Crowell"],
   },
   "nothing to find": {
     "arabic 1": ["nothing"],

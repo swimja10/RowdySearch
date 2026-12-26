@@ -34,7 +34,7 @@ const LITTLE_WORDS = new Set([
   "with",
 ]);
 const ROMAN_NUMERALS = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
-// SHORTHAND are shorthands that students type that isn't the start of the words it stands for. Each also finds titles
+// SHORTHAND are shorthands that students type that aren't the start of the words they stand for. Each also finds titles
 // that spell it out: "us history" finds "United States History".
 const SHORTHAND = new Map([
   ["us", ["united", "states"]],
@@ -62,11 +62,12 @@ type WordKind = "name" | "title" | "subject code";
 //   isGuess  false when the entry has the word as typed, or a word that starts with it.
 //            true when we only think it's what was meant: an abbreviation or a typo.
 type WordMatch = { quality: number; isGuess: boolean };
-// NO_MATCH counts as a guess, so that better(NO_MATCH, a real match) is still a real match.
+// NO_MATCH counts as a guess, so that better(NO_MATCH, a guess) is still a guess.
 const NO_MATCH: WordMatch = { quality: 0, isGuess: true };
 const FOUND: WordMatch = { quality: 1, isGuess: false };
-// GUESSED_WORD_WEIGHT is a word of the search found only through guesses is probably misspelled or in no title at all
-// ("appreciation" only abbreviates to "Appr", which is "Approaches"), so it counts for this much.
+// When no entry has a typed word and the search can only guess at it, that word counts for
+// GUESSED_WORD_WEIGHT (a quarter) of a word. In "music appreciation", the best guess at
+// "appreciation" is a landscape course ("Landscape Appre"), so "music" has to count for more.
 const GUESSED_WORD_WEIGHT = 0.25;
 // A small number ("Calculus 2") only narrows down which course, so it counts for SMALL_NUMBER_WEIGHT (half) of a word.
 const SMALL_NUMBER_WEIGHT = 0.5;
@@ -146,7 +147,7 @@ function indexByWord(
   return index;
 }
 
-// The words of some text, in and without accents:
+// The words of some text, in small letters and without accents:
 // "José's MAT1213" -> "jose", "s", "mat", "1213".
 function wordsOf(text: string): string[] {
   // normalize("NFKD") splits an accented letter into the letter and its accent mark. The marks
@@ -169,8 +170,8 @@ function wordsOf(text: string): string[] {
 // ---- Searching. The functions after search() are in the order it uses them. ----
 
 // Every entry that matches the search, in the order of best to worst.
-//   1. A search finds nothing rather than only matching its numbers ("arabic 1" isn't
-//      everything with a 1).
+//   1. An entry that only matches the search's small numbers is left out ("arabic 1" isn't
+//      everything with a 1), unless small numbers are all that was typed ("2").
 //   2. Entries that match every word of the search come first and alone. Only when none do are
 //      near misses shown (the entries that match the most words), so "Shaun Beatty" still
 //      finds Beatty.
@@ -188,17 +189,18 @@ function wordsOf(text: string): string[] {
 export function search(index: SearchIndex, query: string): Match[] {
   const queryWords = searchWordsOf(query);
   const matchesByEntry = matchesPerEntry(index, queryWords);
-  if (onlyNumbersMatch(queryWords, matchesByEntry)) return []; // rule 1
 
   // Rule 2: only the entries that match the most words are kept.
   let mostWordsMatched = 0;
   for (const wordMatches of matchesByEntry.values()) {
+    if (onlyNumbersMatch(queryWords, wordMatches)) continue; // rule 1
     mostWordsMatched = Math.max(mostWordsMatched, countMatched(wordMatches));
   }
 
   const weights = wordWeights(index, queryWords, matchesByEntry); // rule 3
   const ranked: RankedEntry[] = [];
   for (const [entry, wordMatches] of matchesByEntry) {
+    if (onlyNumbersMatch(queryWords, wordMatches)) continue; // rule 1
     if (countMatched(wordMatches) !== mostWordsMatched) continue;
     const qualities = wordMatches.map((match) => match.quality);
     ranked.push({
@@ -240,8 +242,8 @@ function searchWordsOf(query: string): string[] {
 function matchesPerEntry(index: SearchIndex, queryWords: string[]): Map<Entry, WordMatch[]> {
   const matchesByEntry = new Map<Entry, WordMatch[]>();
 
-  // Writes down how some entries match one word of the search (word number 0 is the first word).
-  function record(wordNumber: number, matches: Map<Entry, WordMatch>) {
+  // Writes down how some entries match one word of the search (word index 0 is the first word).
+  function record(wordIndex: number, matches: Map<Entry, WordMatch>) {
     for (const [entry, match] of matches) {
       // An entry seen for the first time starts with no match for any word.
       if (!matchesByEntry.has(entry)) {
@@ -249,26 +251,26 @@ function matchesPerEntry(index: SearchIndex, queryWords: string[]): Map<Entry, W
         matchesByEntry.set(entry, noMatchForAnyWord);
       }
       const wordMatches = matchesByEntry.get(entry)!;
-      wordMatches[wordNumber] = better(wordMatches[wordNumber], match);
+      wordMatches[wordIndex] = better(wordMatches[wordIndex], match);
     }
   }
 
-  queryWords.forEach((queryWord, wordNumber) => {
-    record(wordNumber, nameMatches(index, queryWord));
-    record(wordNumber, courseMatches(index, queryWord));
-    record(wordNumber, shorthandMatches(index, queryWord));
+  queryWords.forEach((queryWord, wordIndex) => {
+    record(wordIndex, nameMatches(index, queryWord));
+    record(wordIndex, courseMatches(index, queryWord));
+    record(wordIndex, shorthandMatches(index, queryWord));
   });
 
   // Two words typed apart can be one word in a title or name: "pre calc" for "Precalculus".
   // An entry with a word that starts with the two joined ("precalc") has found both of them, so
   // the match is written down for each of the two words.
-  for (let wordNumber = 0; wordNumber + 1 < queryWords.length; wordNumber++) {
-    const joined = queryWords[wordNumber] + queryWords[wordNumber + 1];
+  for (let wordIndex = 0; wordIndex + 1 < queryWords.length; wordIndex++) {
+    const joined = queryWords[wordIndex] + queryWords[wordIndex + 1];
     const startsWithJoined = (word: string) => (word.startsWith(joined) ? FOUND : NO_MATCH);
     for (const entriesByWord of [index.entriesByNameWord, index.entriesByCourseWord]) {
       const matches = entriesMatching(entriesByWord, startsWithJoined);
-      record(wordNumber, matches);
-      record(wordNumber + 1, matches);
+      record(wordIndex, matches);
+      record(wordIndex + 1, matches);
     }
   }
   return matchesByEntry;
@@ -338,20 +340,17 @@ function better(first: WordMatch, second: WordMatch): WordMatch {
   };
 }
 
-// Rule 1 of search(): true when the search has a real word, yet the entries only match its small
+// Rule 1 of search(): true when the search has a real word, yet the entry only matches its small
 // numbers. A search that is nothing but small numbers ("2") is fine: it finds the entries with
 // them.
-function onlyNumbersMatch(queryWords: string[], matchesByEntry: Map<Entry, WordMatch[]>): boolean {
+function onlyNumbersMatch(queryWords: string[], wordMatches: WordMatch[]): boolean {
   const typedOnlyNumbers = queryWords.every(isSmallNumber);
   if (typedOnlyNumbers) return false;
 
-  for (const wordMatches of matchesByEntry.values()) {
-    const matchesARealWord = wordMatches.some((match, wordNumber) => {
-      return match.quality > 0 && !isSmallNumber(queryWords[wordNumber]);
-    });
-    if (matchesARealWord) return false;
-  }
-  return true;
+  const matchesARealWord = wordMatches.some((match, wordIndex) => {
+    return match.quality > 0 && !isSmallNumber(queryWords[wordIndex]);
+  });
+  return !matchesARealWord;
 }
 
 // A part number like the 1 in "Calculus 1", as opposed to a course number like 1213.
@@ -370,8 +369,8 @@ function wordWeights(
   queryWords: string[],
   matchesByEntry: Map<Entry, WordMatch[]>,
 ): number[] {
-  return queryWords.map((queryWord, wordNumber) => {
-    const wordRarity = rarity(index, matchesByEntry, wordNumber);
+  return queryWords.map((queryWord, wordIndex) => {
+    const wordRarity = rarity(index, matchesByEntry, wordIndex);
     return isSmallNumber(queryWord) ? wordRarity * SMALL_NUMBER_WEIGHT : wordRarity;
   });
 }
@@ -382,12 +381,12 @@ function wordWeights(
 function rarity(
   index: SearchIndex,
   matchesByEntry: Map<Entry, WordMatch[]>,
-  wordNumber: number,
+  wordIndex: number,
 ): number {
   let found = 0;
   let guessed = 0;
   for (const wordMatches of matchesByEntry.values()) {
-    const { quality, isGuess } = wordMatches[wordNumber];
+    const { quality, isGuess } = wordMatches[wordIndex];
     if (quality > 0 && isGuess) guessed++;
     else if (quality > 0) found++;
   }
@@ -423,16 +422,16 @@ export function titleDistance(title: string, query: string): number {
   // A title that is what you typed plus only its part number is that course, so there the number
   // adds half a word less: "Calculus I" is [0, 1] -> 0 + 0.5, but "Calculus for Business" is
   // [0, 1] -> 0 + 1.
-  const isPartNotSearched = (wordNumber: number) => {
-    return isSmallNumber(titleWords[wordNumber]) && distances[wordNumber] > 0;
+  const isPartNotSearched = (wordIndex: number) => {
+    return isSmallNumber(titleWords[wordIndex]) && distances[wordIndex] > 0;
   };
-  const isOnlyMissingItsPart = distances.every((distance, wordNumber) => {
-    return distance === 0 || isPartNotSearched(wordNumber);
+  const isOnlyMissingItsPart = distances.every((distance, wordIndex) => {
+    return distance === 0 || isPartNotSearched(wordIndex);
   });
 
   let total = 0;
-  distances.forEach((distance, wordNumber) => {
-    const isDiscounted = isOnlyMissingItsPart && isPartNotSearched(wordNumber);
+  distances.forEach((distance, wordIndex) => {
+    const isDiscounted = isOnlyMissingItsPart && isPartNotSearched(wordIndex);
     total += isDiscounted ? distance - 0.5 : distance;
   });
   return total;
@@ -473,6 +472,8 @@ function titleWordDistance(titleWord: string, queryWords: string[]): number {
 function wordMatch(queryWord: string, word: string, kind: WordKind): WordMatch {
   const minPrefix = kind === "name" ? MIN_NAME_PREFIX : MIN_PREFIX;
   if (queryWord === word || isStartOf(queryWord, word, minPrefix)) return FOUND;
+  // A little word is never guessed at: "andy" isn't a typo of "and".
+  if (LITTLE_WORDS.has(word)) return NO_MATCH;
 
   // The other way round: the entry's word is the short one, and what was typed starts with it.
   const isLongTitleWord = kind === "title" && word.length >= MIN_TITLE_ABBREVIATION;
@@ -562,7 +563,12 @@ function isSwap(first: string, second: string, rowNumber: number, column: number
 
 // True when any word of the search is in a course's text (its code or a title).
 export function sharesAWord(query: string, courseText: string): boolean {
-  return searchWordsOf(query).some((queryWord) => isInCourseText(queryWord, courseText));
+  return searchWordsOf(query).some((queryWord) => {
+    if (isInCourseText(queryWord, courseText)) return true;
+    // Shorthand is there when every word it stands for is: "ai" is in "Artificial Intelligence".
+    const spelledOut = SHORTHAND.get(queryWord);
+    return spelledOut !== undefined && spelledOut.every((word) => isInCourseText(word, courseText));
+  });
 }
 
 // True when every word of the search is in `text`, like "math 1213" in "MAT 1213". `text` is a
@@ -587,10 +593,14 @@ export function queryNamesPerson(query: string, name: string): boolean {
   return searchWordsOf(query).some((queryWord) => isInName(queryWord, name));
 }
 
+// The words of the search that aren't part of the name: "beatty mat 1213" without Sean Beatty's
+// name is "mat", "1213".
 export function wordsBesidesName(query: string, name: string): string[] {
   return searchWordsOf(query).filter((queryWord) => !isInName(queryWord, name));
 }
 
+// The other way round, the words of the name that the search doesn't have: for "beatty" and Sean
+// Beatty, "sean".
 export function nameWordsNotSearched(name: string, query: string): string[] {
   const queryWords = searchWordsOf(query);
   const isSearched = (nameWord: string) => {
