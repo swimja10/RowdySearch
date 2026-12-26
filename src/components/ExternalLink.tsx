@@ -5,7 +5,7 @@ type ExternalLinkProps = {
   children: ReactNode;
 };
 
-// Opens Rate My Professors or Simple Syllabus in a new tab.
+// rel="noreferrer" keeps the other site from being told which page the click came from.
 export function ExternalLink({ href, children }: ExternalLinkProps) {
   return (
     <a

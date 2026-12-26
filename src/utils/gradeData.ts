@@ -1,14 +1,27 @@
+// What data/professors.json looks like (the Raw types), the easier shape every page uses
+// (Professor), and readProfessors, which turns the first into the second.
+//
+// The project's words, with Sean Beatty's Calculus I as the example:
+//   course    MAT 1213, whoever teaches it
+//   class     one professor's version of a course: Sean Beatty's MAT 1213 (the Course type below)
+//   semester  "Fall 2025"
+//   section   one of the times a class is taught in a semester, with its own students: section 002
+//   offering  one semester of a class, with all of its sections put together (ClassOffering below)
+//   teacher   a professor paired with their class in one course (Teacher in courses.ts)
+//   Bluebook  UTSA's end-of-semester course evaluations: the instructor and the course, each
+//             out of 5
+//   RMP       Rate My Professors, the website where students rate and review professors
 import { GRADES, addGrades, emptyGradeCounts, type Grade, type GradeCounts } from "./grades.ts";
 import { rmpLink, syllabusLink } from "./links.ts";
 import { semesterRank } from "./semesters.ts";
 import { average } from "./statistics.ts";
 
-// The shape of data/professors.json, exactly as combine_data.py writes it.
+// data/professors.json, exactly as combine_data.py writes it: each professor's name -> that
+// professor.
 export type RawData = Record<string, RawProfessor>;
 
 type RawProfessor = {
-  // From UTSA's grade spreadsheets: where they taught in their newest semester with grades.
-  // Missing or null when they have no grades yet.
+  // UTSA's, from their newest semester with grades. Missing or null when they have no grades yet.
   department?: string | null;
   courses: Record<string, RawCourse>; // "MAT 1213" -> that course
   rmp: RawRmpProfile[]; // usually one, none when they aren't on RMP, two when RMP has a duplicate
@@ -20,10 +33,11 @@ type RawCourse = {
 };
 
 type RawSection = {
-  section: string;
+  section: string; // "002"
   title: string; // what this section was listed as: an older name, or its topic in a topics course
-  syllabusCode: string | null;
-  grades: Partial<Record<Grade, number>> | null; // grades nobody got are left out
+  syllabusCode: string | null; // "43hmyyjz5": the end of its Simple Syllabus link (syllabusLink)
+  // { "A": 12, "B+": 3 }: grades nobody got are left out. null when the section has no grades yet.
+  grades: Partial<Record<Grade, number>> | null;
   instructorEvaluation: number | null; // Bluebook, out of 5
   courseEvaluation: number | null; // Bluebook, out of 5
 };
@@ -37,18 +51,20 @@ type RawRmpProfile = {
   recentReviews: Review[];
 };
 
-// The easier-to-use shape the sidebar works with.
 export type Professor = {
   name: string;
-  department: string | null; // UTSA's, or Rate My Professors' when they have no grades yet; null with neither
+  // UTSA's, or Rate My Professors' when they have no grades yet; null with neither
+  department: string | null;
   rmp: Rmp;
   courses: Course[]; // the course they taught most recently first
 };
 
-// Every semester a professor taught one course, newest semester first.
+// One professor's MAT 1213. Careful: in the project's words above this is a class, not a course.
 export type Course = {
   code: string;
   title: string; // its name the last time this professor taught it
+  // Every semester they taught it. Never empty, and the newest semester is first, so offerings[0]
+  // is the last time they taught it. The pages and the search count on both.
   offerings: ClassOffering[];
 };
 
@@ -62,8 +78,8 @@ export type ClassOffering = {
 
 export type Syllabus = { section: string; link: string };
 
-// One section's results on Bluebook, UTSA's end-of-semester course evaluations. Each is out of 5.
-export type Evaluation = { instructor: number; course: number };
+// One section's Bluebook results. Each is out of 5.
+type Evaluation = { instructor: number; course: number };
 
 export type Rmp = {
   rating: number | null;
@@ -80,9 +96,16 @@ export type Review = {
   comment: string;
 };
 
-// A professor or course whose data is broken (a bad scrape, say) is left out, and the rest still load.
+// The file is made from data pulled from other websites, so the Raw types above are what we
+// expect, not a promise. A professor or course with broken data is left out, and the rest still
+// load. Broken data shows up as an ordinary error (reading a field of something that's missing),
+// and the two try/catch below catch it.
 export function readProfessors(rawData: RawData): Record<string, Professor> {
-  if (typeof rawData !== "object" || rawData === null) throw new Error("The professors file isn't a list of professors");
+  if (typeof rawData !== "object" || rawData === null) {
+    throw new Error(
+      "The professors file should hold each professor under their name, and it doesn't",
+    );
+  }
 
   const professors: Record<string, Professor> = {};
   const skipped: string[] = [];
@@ -93,27 +116,33 @@ export function readProfessors(rawData: RawData): Record<string, Professor> {
       skipped.push(name);
     }
   }
-  if (skipped.length > 0) console.warn(`RowdySearch: left out ${skipped.length} professors with broken data:`, skipped);
+  if (skipped.length > 0) {
+    console.warn(`RowdySearch: left out ${skipped.length} professors with broken data:`, skipped);
+  }
   return professors;
 }
 
 function readProfessor(name: string, rawProfessor: RawProfessor): Professor {
-  const courses = Object.entries(rawProfessor.courses).flatMap(([code, rawCourse]) => {
+  const courses: Course[] = [];
+  for (const [code, rawCourse] of Object.entries(rawProfessor.courses)) {
     try {
       const course = readCourse(code, rawCourse);
       // Every page assumes a course was taught at least once.
-      return course.offerings.length > 0 ? [course] : [];
+      if (course.offerings.length > 0) courses.push(course);
     } catch {
       console.warn(`RowdySearch: left out ${name}'s ${code}, its data is broken.`);
-      return [];
     }
-  });
+  }
   if (courses.length === 0) throw new Error(`${name} has no courses`);
 
   const rmpProfiles = Array.isArray(rawProfessor.rmp) ? rawProfessor.rmp : [];
+  const utsaDepartment = readDepartment(rawProfessor.department);
+  // "?." gives undefined when there is no first profile, and "??" swaps undefined or null for
+  // what's on its right.
+  const rmpDepartment = rmpProfiles[0]?.department ?? null;
   return {
     name,
-    department: readDepartment(rawProfessor.department) ?? rmpProfiles[0]?.department ?? null,
+    department: utsaDepartment ?? rmpDepartment,
     rmp: readRmp(rmpProfiles),
     courses: courses.sort((first, second) => lastTaughtRank(second) - lastTaughtRank(first)),
   };
@@ -124,23 +153,28 @@ function readDepartment(department: unknown): string | null {
 }
 
 function readCourse(code: string, rawCourse: RawCourse): Course {
-  const offerings = Object.entries(rawCourse.semesters).map(([semester, sections]) => readOffering(semester, sections));
+  const semesters = Object.entries(rawCourse.semesters);
+  const offerings = semesters.map(([semester, sections]) => readOffering(semester, sections));
 
   return {
     code,
     title: rawCourse.courseName,
-    offerings: offerings.sort((first, second) => semesterRank(second.semester) - semesterRank(first.semester)),
+    offerings: offerings.sort((first, second) => {
+      return semesterRank(second.semester) - semesterRank(first.semester);
+    }),
   };
 }
 
-function lastTaughtRank(course: Course): number {
+// The semester a professor last taught the course, as a number (see semesterRank).
+export function lastTaughtRank(course: Course): number {
   return semesterRank(course.offerings[0].semester);
 }
 
 function readOffering(semester: string, sections: RawSection[]): ClassOffering {
   return {
     semester,
-    titles: [...new Set(sections.map((section) => section.title))],
+    titles: [...new Set(sections.map((section) => section.title))], // each title once
+    // Each section gives a list of one or none, and flatMap joins those lists into one.
     syllabi: sections.flatMap(readSyllabus),
     evaluations: sections.flatMap(readEvaluation),
     grades: addGrades(sections.map(readGradeCounts)),
@@ -170,14 +204,23 @@ function readGradeCounts(section: RawSection): GradeCounts {
 // RMP doesn't say how many ratings each profile has, so they count the same.
 // A profile with only reviews has no numbers, so it's left out of the averages (not counted as 0).
 function readRmp(profiles: RawRmpProfile[]): Rmp {
-  const numbersOf = (read: (profile: RawRmpProfile) => number | null) =>
-    profiles.map(read).filter((value) => typeof value === "number");
+  const isNumber = (value: number | null) => typeof value === "number";
+  const ratings = profiles.map((profile) => profile.avgRating).filter(isNumber);
+  const difficulties = profiles.map((profile) => profile.avgDifficulty).filter(isNumber);
+  const wouldTakeAgainPercents = profiles
+    .map((profile) => profile.wouldTakeAgainPercent)
+    .filter(isNumber);
 
   return {
-    rating: average(numbersOf((profile) => profile.avgRating)),
-    difficulty: average(numbersOf((profile) => profile.avgDifficulty)),
-    wouldTakeAgainPercent: average(numbersOf((profile) => profile.wouldTakeAgainPercent)),
-    profiles: profiles.map((profile) => ({ department: profile.department, link: rmpLink(profile.rmpId) })),
-    reviews: profiles.flatMap((profile) => (Array.isArray(profile.recentReviews) ? profile.recentReviews : [])),
+    rating: average(ratings),
+    difficulty: average(difficulties),
+    wouldTakeAgainPercent: average(wouldTakeAgainPercents),
+    profiles: profiles.map((profile) => ({
+      department: profile.department,
+      link: rmpLink(profile.rmpId),
+    })),
+    reviews: profiles.flatMap((profile) => {
+      return Array.isArray(profile.recentReviews) ? profile.recentReviews : [];
+    }),
   };
 }

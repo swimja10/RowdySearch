@@ -5,12 +5,16 @@ import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { CrashScreen } from "./components/StatusScreen.tsx";
 import "./index.css";
 
-// The last line of defense: anything that crashes and isn't caught closer to where it happened
-// shows a message here, instead of leaving the sidebar empty.
+// Where the sidebar starts: index.html loads this file, which draws <App /> into its #root element.
+// (The "!" tells TypeScript a value is never null. index.html always has #root.)
+// This ErrorBoundary is the last line of defense: a crash that nothing closer caught shows
+// CrashScreen, not an empty sidebar. ErrorBoundary calls `fallback` with its own retry function.
+// StrictMode only does something during `npm run dev`: it runs every effect twice, to catch ones
+// that don't clean up after themselves.
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ErrorBoundary name="the sidebar" fallback={retry => <CrashScreen onRetry={retry} />}>
+    <ErrorBoundary name="the sidebar" fallback={(retry) => <CrashScreen onRetry={retry} />}>
       <App />
     </ErrorBoundary>
-  </StrictMode>
+  </StrictMode>,
 );

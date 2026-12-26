@@ -3,14 +3,24 @@ import { twMerge } from "tailwind-merge";
 
 type Variant = "primary" | "secondary" | "link";
 
+// `variant`, plus every prop a normal <button> takes (onClick, disabled, className...).
 type ButtonProps = {
   variant?: Variant;
 } & ComponentProps<"button">;
 
-export default function Button({ variant = "primary", className, ...props }: ButtonProps) {
-  return <button
-    {...props}
-    className={twMerge("transition-colors rounded px-2 py-1 disabled:opacity-30 disabled:cursor-not-allowed", getVariantStyles(variant), className)} />;
+// twMerge joins the class lists and drops any class that a later one overrides, so the link
+// variant's p-0 replaces px-2 py-1, and a className passed in wins over both.
+export function Button({ variant = "primary", className, ...props }: ButtonProps) {
+  return (
+    <button
+      {...props}
+      className={twMerge(
+        "transition-colors rounded px-2 py-1 disabled:opacity-30 disabled:cursor-not-allowed",
+        getVariantStyles(variant),
+        className,
+      )}
+    />
+  );
 }
 
 function getVariantStyles(variant: Variant) {
@@ -22,6 +32,8 @@ function getVariantStyles(variant: Variant) {
     case "link":
       return "p-0 text-left text-orange-400 hover:text-orange-300 active:text-orange-200 hover:underline";
 
+    // `satisfies never` only matters to TypeScript: it complains here if a new variant has no
+    // case above.
     default:
       throw new Error(`Invalid variant: ${variant satisfies never}`);
   }

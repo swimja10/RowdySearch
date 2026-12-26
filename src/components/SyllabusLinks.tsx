@@ -6,6 +6,7 @@ type SyllabusLinksProps = {
   syllabi: Syllabus[];
 };
 
+// A link to each section's syllabus on Simple Syllabus, for one semester of a class.
 export function SyllabusLinks({ syllabi }: SyllabusLinksProps) {
   if (syllabi.length === 0) {
     return <span className="text-sm text-zinc-500">No syllabus on Simple Syllabus</span>;
@@ -13,7 +14,7 @@ export function SyllabusLinks({ syllabi }: SyllabusLinksProps) {
 
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-      {syllabi.map(syllabus => (
+      {syllabi.map((syllabus) => (
         <ExternalLink key={syllabus.section} href={syllabus.link}>
           Section {syllabus.section} syllabus
         </ExternalLink>
@@ -27,6 +28,7 @@ type LatestSyllabusProps = {
   teacher?: ReactNode; // whose class it was, on the course page
 };
 
+// The "Latest syllabus" box on a class page and a course page.
 export function LatestSyllabus({ offering, teacher }: LatestSyllabusProps) {
   if (offering === undefined) {
     return <span className="text-sm text-zinc-500">No syllabus on Simple Syllabus</span>;

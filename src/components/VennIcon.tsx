@@ -4,11 +4,17 @@ type VennIconProps = {
   className?: string;
 };
 
+// Every number here is a position or size in the icon's drawing area, which is 48 wide and 32 tall
+// (the viewBox below). cx and cy are a circle's middle, r is its radius.
 const RIGHT_CIRCLE = { cx: 31, cy: 16, r: 12.5 };
-const STRIPE_HEIGHTS = [8, 12, 16, 20, 24];
+// How far down the middle of each stripe is.
+const STRIPE_MIDDLES = [8, 12, 16, 20, 24];
 
 // Analytical Mode's icon: two overlapping circles, with stripes where they overlap.
 // It's drawn in `currentColor`, so a Tailwind text color like text-orange-500 colors it.
+// The left circle is filled and the right one is only a ring. Two SVG tools cut pieces out of the
+// left circle: a <mask> hides whatever it paints black, and a <clipPath> keeps drawing inside a
+// shape.
 export function VennIcon({ className }: VennIconProps) {
   // Every icon on the page needs its own ids, or they'd share one mask.
   const id = useId();
@@ -23,15 +29,15 @@ export function VennIcon({ className }: VennIconProps) {
         <clipPath id={overlapId}>
           <circle {...RIGHT_CIRCLE} />
         </clipPath>
-        {/* Black parts of the mask become see-through holes in the left circle. */}
         <mask id={maskId}>
           <rect width="48" height="32" fill="white" />
-          {/* A gap around the right circle's ring... */}
+          {/* A gap around the right circle's ring... (5.5 is its 2.5 width plus 1.5 on each
+              side) */}
           <circle {...RIGHT_CIRCLE} fill="none" stroke="black" strokeWidth="5.5" />
           {/* ...and stripes, only where the two circles overlap. */}
           <g clipPath={`url(#${overlapId})`}>
-            {STRIPE_HEIGHTS.map(y => (
-              <rect key={y} x="0" y={y - 1} width="48" height="2" fill="black" />
+            {STRIPE_MIDDLES.map((middle) => (
+              <rect key={middle} x="0" y={middle - 1} width="48" height="2" fill="black" />
             ))}
           </g>
         </mask>

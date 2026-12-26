@@ -1,19 +1,38 @@
-import { FINISHED_OR_WITHDREW, LETTER_GRADES, countStudents, type Grade, type GradeCounts, type LetterGrade } from "./grades.ts";
+// The number work: averages, medians, GPA, percents and chart values. (The median letter grade is
+// in grades.ts.)
+import {
+  FINISHED_OR_WITHDREW,
+  LETTER_GRADES,
+  countStudents,
+  type Grade,
+  type GradeCounts,
+  type LetterGrade,
+} from "./grades.ts";
 
 // Grades from worst to best: the order analytical mode's charts use along the bottom.
 export const GRADES_WORST_FIRST: LetterGrade[] = [...LETTER_GRADES].reverse();
 
+// The groups of grades that analytical mode's table and the website show a percent for
+// (percentWhoGot).
 export const A_GRADES: Grade[] = ["A+", "A", "A-"];
 export const D_AND_F_GRADES: Grade[] = ["D+", "D", "D-", "F"];
 export const WITHDREW: Grade[] = ["W"];
 
 // UTSA's grade points for each letter grade.
 const GRADE_POINTS: Record<LetterGrade, number> = {
-  "A+": 4, "A": 4, "A-": 3.67,
-  "B+": 3.33, "B": 3, "B-": 2.67,
-  "C+": 2.33, "C": 2, "C-": 1.67,
-  "D+": 1.33, "D": 1, "D-": 0.67,
-  "F": 0,
+  "A+": 4,
+  A: 4,
+  "A-": 3.67,
+  "B+": 3.33,
+  B: 3,
+  "B-": 2.67,
+  "C+": 2.33,
+  C: 2,
+  "C-": 1.67,
+  "D+": 1.33,
+  D: 1,
+  "D-": 0.67,
+  F: 0,
 };
 
 type DistributionOptions = {
@@ -54,10 +73,11 @@ export function percentWhoGot(counts: GradeCounts, grades: Grade[]): number | nu
   return (countStudents(counts, grades) / students) * 100;
 }
 
-// How far `value` is above (positive) or below (negative) `average`, in percent.
-// For example, a 2.95 GPA against a 2.57 average is about 15% higher.
-export function percentDifference(value: number, average: number): number {
-  return ((value - average) / average) * 100;
+// How far `value` is above (positive) or below (negative) `baseline`, in percent.
+// For example, a 2.95 GPA against a course's 2.57 average is about 15% higher.
+// `baseline` must not be 0: dividing by 0 gives Infinity or NaN, not an error.
+export function percentDifference(value: number, baseline: number): number {
+  return ((value - baseline) / baseline) * 100;
 }
 
 // F is 1 and A+ is 13, so a letter grade can be drawn as the height of a bar.
@@ -66,22 +86,29 @@ export function gradePosition(grade: LetterGrade): number {
 }
 
 // One value per grade from F to A+, for the grade distribution chart.
-export function gradeDistribution(counts: GradeCounts, { inPercent, atOrAbove }: DistributionOptions): number[] {
+export function gradeDistribution(
+  counts: GradeCounts,
+  { inPercent, atOrAbove }: DistributionOptions,
+): number[] {
   const studentsPerGrade = GRADES_WORST_FIRST.map((grade) => counts[grade]);
   const values = atOrAbove ? countAtOrAbove(studentsPerGrade) : studentsPerGrade;
   if (!inPercent) return values;
 
+  // Out of everyone including those who withdrew, like every other percent. So when students
+  // withdrew, the bars add up to less than 100%. With no students it's 0, not null: a chart needs
+  // a number.
   const totalStudents = countStudents(counts, FINISHED_OR_WITHDREW);
   return values.map((value) => (totalStudents === 0 ? 0 : (value / totalStudents) * 100));
 }
 
-// For each grade, how many students got that grade or a better one.
+// For each grade, how many students got that grade or a better one: [2, 3, 5] -> [10, 8, 5].
 function countAtOrAbove(studentsWorstFirst: number[]): number[] {
-  const atOrAbove: number[] = [];
+  const runningTotals: number[] = [];
   let studentsSoFar = 0;
-  for (let i = studentsWorstFirst.length - 1; i >= 0; i--) {
-    studentsSoFar += studentsWorstFirst[i];
-    atOrAbove[i] = studentsSoFar;
+  // From the best grade (the end of the list) back to the worst, adding up along the way.
+  for (let position = studentsWorstFirst.length - 1; position >= 0; position--) {
+    studentsSoFar += studentsWorstFirst[position];
+    runningTotals[position] = studentsSoFar;
   }
-  return atOrAbove;
+  return runningTotals;
 }

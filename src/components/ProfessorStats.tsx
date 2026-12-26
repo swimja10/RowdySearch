@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import { ExternalLink } from "./ExternalLink.tsx";
-import { bluebookOf, gradesOf, type Bluebook } from "../utils/courses.ts";
-import { formatCount, formatOutOfFive, formatPercent } from "../utils/format.ts";
+import { averageBluebook, gradesOf, type Bluebook } from "../utils/courses.ts";
+import { formatCount, formatOutOfFive, formatRatingPercent } from "../utils/format.ts";
 import { medianGrade } from "../utils/grades.ts";
 import type { ClassOffering, Rmp, RmpProfile } from "../utils/gradeData.ts";
 
@@ -16,7 +16,7 @@ export function ProfessorStats({ rmp, offerings, medianLabel }: ProfessorStatsPr
   return (
     <div className="flex flex-col gap-3">
       <Stat label={medianLabel} value={medianGrade(gradesOf(offerings)) ?? "No grades yet"} />
-      <BluebookStats bluebook={bluebookOf(offerings)} />
+      <BluebookStats bluebook={averageBluebook(offerings)} />
       <RmpStats rmp={rmp} />
     </div>
   );
@@ -27,10 +27,12 @@ type BluebookStatsProps = {
 };
 
 function BluebookStats({ bluebook }: BluebookStatsProps) {
-  if (bluebook.sectionCount === 0) return <Unavailable>No Bluebook evaluations yet</Unavailable>;
+  if (bluebook.sectionCount === 0) return <Unavailable>No Bluebook ratings</Unavailable>;
 
   return (
-    <StatGroup title="Bluebook" detail={`UTSA course evaluations · ${formatCount(bluebook.sectionCount, "section")}`}>
+    <StatGroup
+      title="Bluebook"
+      detail={`UTSA course evaluations · ${formatCount(bluebook.sectionCount, "section")}`}>
       <Stat label="Instructor" value={formatOutOfFive(bluebook.instructor)} />
       <Stat label="Course" value={formatOutOfFive(bluebook.course)} />
     </StatGroup>
@@ -48,7 +50,7 @@ function RmpStats({ rmp }: RmpStatsProps) {
     <StatGroup title="Rate My Professors" detail={<RmpLinks profiles={rmp.profiles} />}>
       <Stat label="Rating" value={formatOutOfFive(rmp.rating)} />
       <Stat label="Difficulty" value={formatOutOfFive(rmp.difficulty)} />
-      <Stat label="Would take again" value={formatPercent(rmp.wouldTakeAgainPercent)} />
+      <Stat label="Would take again" value={formatRatingPercent(rmp.wouldTakeAgainPercent)} />
     </StatGroup>
   );
 }
@@ -59,16 +61,22 @@ type RmpLinksProps = {
 
 // A few professors have two RMP profiles (RMP made a duplicate), so each link says its department.
 function RmpLinks({ profiles }: RmpLinksProps) {
-  if (profiles.length === 1) return <ExternalLink href={profiles[0].link}>See all ratings</ExternalLink>;
+  if (profiles.length === 1) {
+    return <ExternalLink href={profiles[0].link}>See all ratings</ExternalLink>;
+  }
 
   return (
     <span className="flex gap-2">
-      {profiles.map(profile => (
-        <ExternalLink key={profile.link} href={profile.link}>{profile.department}</ExternalLink>
+      {profiles.map((profile) => (
+        <ExternalLink key={profile.link} href={profile.link}>
+          {profile.department}
+        </ExternalLink>
       ))}
     </span>
   );
 }
+
+// StatGroup, Stat and Unavailable are the building blocks. CourseStats.tsx uses them too.
 
 type StatGroupProps = {
   title: string;
@@ -76,6 +84,7 @@ type StatGroupProps = {
   children: ReactNode;
 };
 
+// A titled row of Stat tiles. "grid auto-cols-fr grid-flow-col" gives every tile the same width.
 export function StatGroup({ title, detail, children }: StatGroupProps) {
   return (
     <div className="flex flex-col gap-1.5">

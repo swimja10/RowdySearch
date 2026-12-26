@@ -10,15 +10,22 @@ type SearchPageProps = {
   query: string;
 };
 
+// What you type isn't kept in this component. It is the `query` of the search page in the page
+// history (updateSearch changes it), so coming Back to this page shows what you had typed.
 export function SearchPage({ query }: SearchPageProps) {
   const { professors, searchIndex, updateSearch, openPage } = useLookup();
   const results = search(searchIndex, query);
-  const page = pageForSearch(query, results, professors);
+  // The one page that fits the search best (see pageForSearch.ts), or null when nothing matched.
+  const pageEnterOpens = pageForSearch(query, results, professors);
+  // The results on that page go first: if Enter opens a professor's page, their classes lead the
+  // list.
+  const resultsInOrder = withPageFirst(results, pageEnterOpens);
 
-  function handleSubmit(e: SubmitEvent) {
-    e.preventDefault();
+  // Pressing Enter in the box submits the form.
+  function handleSubmit(event: SubmitEvent) {
+    event.preventDefault(); // or the browser would reload the sidebar
 
-    if (page !== null) openPage(page);
+    if (pageEnterOpens !== null) openPage(pageEnterOpens);
   }
 
   return (
@@ -27,12 +34,12 @@ export function SearchPage({ query }: SearchPageProps) {
         <input
           autoFocus
           value={query}
-          onChange={e => updateSearch(e.target.value)}
+          onChange={(event) => updateSearch(event.target.value)}
           className="w-full rounded-lg bg-zinc-800 px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
           placeholder="Professor, class, or subject"
         />
       </form>
-      {query.trim() === "" ? <Home /> : <SearchResults query={query} results={withPageFirst(results, page)} />}
+      {query.trim() === "" ? <Home /> : <SearchResults query={query} results={resultsInOrder} />}
     </div>
   );
 }
@@ -52,9 +59,12 @@ function SearchResults({ query, results }: SearchResultsProps) {
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm text-zinc-400">
-        {results.length} {results.length === 1 ? "match" : "matches"} · press Enter to open the best one
+        {results.length} {results.length === 1 ? "match" : "matches"} · press Enter to open the best
+        one
       </span>
-      {results.map(match => {
+      {results.map((match) => {
+        // The search index was built from `professors`, so every match's professor and course are
+        // in it.
         const professor = professors[match.professor];
         const course = findCourse(professor, match.course)!;
         return (

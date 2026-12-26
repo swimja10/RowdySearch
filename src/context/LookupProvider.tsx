@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { LookupContext } from "./useLookup.ts";
 import type { GradeData } from "../hooks/useGradeData.ts";
-import type { Page, Section } from "../page.ts";
+import type { CourseSection, Page } from "../page.ts";
 import { pageForSection } from "../utils/pageForSection.ts";
 
 type LookupProviderProps = {
@@ -9,15 +9,20 @@ type LookupProviderProps = {
   children: ReactNode;
 };
 
-// The page the sidebar starts on: an empty search.
 const HOME_PAGE: Page = { type: "search", query: "" };
 
-// Remembers every page you opened, so Back works like it does in a browser.
+// Remembers every page you opened, so Back works like it does in a browser. It also hands every
+// component inside it the professor data and whether Analytical Mode is open (see useLookup.ts).
 export function LookupProvider({ gradeData, children }: LookupProviderProps) {
+  // Every page opened so far, oldest first. The last one is the page on screen.
   const [pages, setPages] = useState<Page[]>([HOME_PAGE]);
   const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
 
-  // A Search button in Schedule Planner's RowdySearch column puts its section after "#".
+  // A Search button on a registration page opens the sidebar straight to one class: showInSidebar
+  // in content/sidebar.ts puts the button's row (a CourseSection) after "#" in the sidebar's address,
+  // URL-encoded, like
+  //   index.html#{"instructor":"Beatty, Sean Padraic","courseCode":"MAT 1213"}
+  // The browser fires "hashchange" each time that part of the address changes.
   useEffect(() => {
     function openSectionFromAddress() {
       if (window.location.hash === "") return;
@@ -26,37 +31,43 @@ export function LookupProvider({ gradeData, children }: LookupProviderProps) {
       try {
         const section = readSection(window.location.hash.slice(1));
         const page = pageForSection(section, gradeData.searchIndex);
-        setPages(curr => [...curr, page]);
+        // The same two steps as openPage() below, written out. Calling openPage would mean adding
+        // it to the [...] list at the end, and then the effect could run again on every draw.
+        setPages((openPages) => [...openPages, page]);
         window.scrollTo(0, 0);
       } catch (error) {
         console.warn("RowdySearch: couldn't open the section in the address.", error);
       }
-      // Clear the "#" part (and only that part) so clicking the same Search button again still works.
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      // Clear the "#" part, or clicking the same Search button again wouldn't change the address
+      // (no "hashchange"). replaceState does it without reloading the sidebar. Its first two
+      // arguments aren't needed here.
+      const addressWithoutHash = window.location.pathname + window.location.search;
+      window.history.replaceState(null, "", addressWithoutHash);
     }
 
     openSectionFromAddress();
     window.addEventListener("hashchange", openSectionFromAddress);
     return () => window.removeEventListener("hashchange", openSectionFromAddress);
-  }, [gradeData.searchIndex]);
+  }, [gradeData.searchIndex]); // the data is loaded once, so this effect runs once
 
-  // Going to another page starts it at the top, like following a link in a browser.
-  function changePages(update: (curr: Page[]) => Page[]) {
+  // `update` takes the open pages and returns the new list. Going to another page starts it at
+  // the top.
+  function changePages(update: (openPages: Page[]) => Page[]) {
     setPages(update);
     window.scrollTo(0, 0);
   }
 
   function openPage(page: Page) {
-    changePages(curr => [...curr, page]);
+    changePages((openPages) => [...openPages, page]);
   }
 
-  // Typing in the search box updates the page you're on, so it stays where it is.
+  // Typing in the search box changes the page you're on, without scrolling it to the top.
   function replaceCurrentPage(page: Page) {
-    setPages(curr => [...curr.slice(0, -1), page]);
+    setPages((openPages) => [...openPages.slice(0, -1), page]);
   }
 
   function goBack() {
-    changePages(curr => (curr.length > 1 ? curr.slice(0, -1) : curr));
+    changePages((openPages) => (openPages.length > 1 ? openPages.slice(0, -1) : openPages));
   }
 
   // Start over from the home page, like opening the sidebar fresh.
@@ -64,31 +75,37 @@ export function LookupProvider({ gradeData, children }: LookupProviderProps) {
     changePages(() => [HOME_PAGE]);
   }
 
+  const currentPage = pages[pages.length - 1];
+
+  // React 19: drawing a context like this hands `value` to every component inside it.
+  // (Older code writes <LookupContext.Provider>.) Components read it with useLookup().
   return (
     <LookupContext
       value={{
-        page: pages.at(-1)!,
+        page: currentPage,
         canGoBack: pages.length > 1,
-        isAnalyticsOpen,
-        openAnalytics: () => setIsAnalyticsOpen(true),
-        closeAnalytics: () => setIsAnalyticsOpen(false),
-        professors: gradeData.professors,
-        searchIndex: gradeData.searchIndex,
         goBack,
         goHome,
         openPage,
-        updateSearch: query => replaceCurrentPage({ type: "search", query }),
-        openProfessor: professorName => openPage({ type: "professor", professorName }),
-        openClass: (professorName, courseCode) => openPage({ type: "class", professorName, courseCode }),
-        openCourse: courseCode => openPage({ type: "course", courseCode }),
+        openProfessor: (professorName) => openPage({ type: "professor", professorName }),
+        openClass: (professorName, courseCode) =>
+          openPage({ type: "class", professorName, courseCode }),
+        openCourse: (courseCode) => openPage({ type: "course", courseCode }),
+        updateSearch: (query) => replaceCurrentPage({ type: "search", query }),
+        professors: gradeData.professors,
+        searchIndex: gradeData.searchIndex,
+        isAnalyticsOpen,
+        openAnalytics: () => setIsAnalyticsOpen(true),
+        closeAnalytics: () => setIsAnalyticsOpen(false),
       }}>
       {children}
     </LookupContext>
   );
 }
 
-// The part of the address after "#": a Section, as JSON.
-function readSection(text: string): Section {
+// The part of the address after "#": a CourseSection (page.ts), as JSON. Throws when it isn't
+// one.
+function readSection(text: string): CourseSection {
   const section = JSON.parse(decodeURIComponent(text));
   if (typeof section?.instructor !== "string" || typeof section?.courseCode !== "string") {
     throw new Error(`Not a section: ${text}`);

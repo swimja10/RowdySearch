@@ -40,7 +40,7 @@ HOST_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Schedule 
 <tr><td>PHY</td><td>1943</td><td>001</td><td><span>Malik, Taha</span></td></tr>
 <tr><td>POL</td><td>1013</td><td>002</td><td><span>Esparza, Henry</span></td></tr>
 <tr><td>CS</td><td>9999</td><td>001</td><td></td></tr>
-<tr><td>IS</td><td>7063</td><td>001</td><td></td></tr>
+<tr><td>ISC</td><td>7063</td><td>001</td><td></td></tr>
 </tbody></table>
 <script>window.chrome = { runtime: {
   getURL: (path) => "SIDEBAR_ORIGIN/" + path,
@@ -557,9 +557,9 @@ def course_page(s):
 
 
 def course_page_empty(s):
-    s.open_section(row=3)  # IS 7063: no syllabus, no Bluebook results, nobody on RMP
+    s.open_section(row=3)  # ISC 7063: no syllabus, no Bluebook results, nobody on RMP
     s.wait_for("the course page saying what it doesn't have",
-               shows("IS 7063", "Median Grade (Every Professor)", "No Bluebook evaluations yet",
+               shows("ISC 7063", "Median Grade (Every Professor)", "No Bluebook ratings",
                      "None of its professors are on Rate My Professors", "No syllabus"), 20)
 
 

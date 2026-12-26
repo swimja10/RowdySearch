@@ -12,8 +12,12 @@ export function Reviews({ reviews }: ReviewsProps) {
   return (
     <ul className="flex flex-col gap-2">
       {reviews.map((review, index) => (
-        <li key={index} className="flex flex-col gap-1 rounded-xl bg-zinc-800 p-3 text-sm text-zinc-300">
-          {review.course !== "" && <span className="text-xs font-medium text-zinc-500">{review.course}</span>}
+        <li
+          key={index}
+          className="flex flex-col gap-1 rounded-xl bg-zinc-800 p-3 text-sm text-zinc-300">
+          {review.course !== "" && (
+            <span className="text-xs font-medium text-zinc-500">{review.course}</span>
+          )}
           <span>“{review.comment}”</span>
         </li>
       ))}

@@ -200,7 +200,7 @@ class Answers:
                              "Instructor": out_of_five(median([e[0] for e in evaluations])),
                              "Course": out_of_five(median([e[1] for e in evaluations]))})
         else:
-            expected["note: No Bluebook evaluations yet"] = True
+            expected["note: No Bluebook ratings"] = True
         on_rmp = [self.rmp(name) for name in names if self.rmp(name)["on"]]
         if on_rmp:
             pick = lambda field: median([r[field] for r in on_rmp if r[field] is not None])
@@ -217,7 +217,7 @@ class Answers:
 
     def bluebook_average(self, evaluations):
         if not evaluations:
-            return {"note: No Bluebook evaluations yet": True}
+            return {"note: No Bluebook ratings": True}
         return {"Bluebook detail": f"UTSA course evaluations · {len(evaluations):,} section{'s' * (len(evaluations) != 1)}",
                 "Instructor": out_of_five(mean([e[0] for e in evaluations])),
                 "Course": out_of_five(mean([e[1] for e in evaluations]))}
@@ -247,7 +247,7 @@ class Answers:
         return [self.median_grade(counts) or "—", gpa_text(gpa), versus,
                 percent(self.share(counts, GROUPS["A"]), "—"), percent(self.share(counts, ["D+", "D", "D-", "F"]), "—"),
                 percent(self.share(counts, ["W"]), "—"), f"{self.graded_or_withdrew(counts):,}",
-                out_of_five(bluebook[0]), out_of_five(bluebook[1]), "—" if rating is None else out_of_five(rating)]
+                *("—" if score is None else out_of_five(score) for score in (*bluebook, rating))]
 
     def analytics_rows(self, name, code):
         """Analytical Mode opened from a class page: the class, the whole course, and the professor."""

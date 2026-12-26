@@ -6,83 +6,116 @@ import { readProfessors, type Professor } from "../utils/gradeData.ts";
 // Reading it from there means the 10 MB file isn't copied into dist/ as well.
 const PROFESSORS_URL = "../data/professors.json";
 
-// A failed load tries again by itself twice, after 1 and then 3 seconds, before asking you.
-const RETRY_DELAYS = [1000, 3000];
-// It normally takes about a second. One that hangs this long is given up on and tried again.
-const GIVE_UP_AFTER = 20_000;
-// After this long, the loading screen offers to start over.
-const SLOW_AFTER = 8_000;
+// What the student sees while the data loads (it normally takes about a second):
+//   at 0 s   "Loading professors..."
+//   at 8 s   the loading screen also offers Try again (SLOW_AFTER_MS)
+// A try that fails, or hangs for 20 s (GIVE_UP_AFTER_MS), is tried again without asking: after 1 s,
+// then after 3 s (RETRY_DELAYS_MS). When the third try fails too, the "couldn't load" screen shows.
+// At the very worst that is 20 + 1 + 20 + 3 + 20 = 64 s after the start.
+const SLOW_AFTER_MS = 8_000;
+const GIVE_UP_AFTER_MS = 20_000;
+const RETRY_DELAYS_MS = [1000, 3000];
 
 export type GradeData = {
   professors: Record<string, Professor>;
   searchIndex: SearchIndex;
 };
 
-export type GradeDataState =
+type GradeDataState =
   | { status: "loading"; isSlow: boolean }
-  | { status: "failed"; triedByHand: boolean } // triedByHand: Try again was clicked and it failed again
+  // triedByHand: Try again was clicked and it failed again
+  | { status: "failed"; triedByHand: boolean }
   | { status: "ready"; gradeData: GradeData };
 
 // Loads data/professors.json, trying again by itself when that fails.
-// `retry` starts over, for the Try again buttons.
+// `tryAgain` starts the whole load over, for the Try again buttons.
 export function useGradeData() {
   const [state, setState] = useState<GradeDataState>({ status: "loading", isSlow: false });
-  const [timesRetried, setTimesRetried] = useState(0);
+  // How many times Try again was clicked. The effect below runs again each time this changes,
+  // which is what starts the load over.
+  const [tryAgainClicks, setTryAgainClicks] = useState(0);
 
   useEffect(() => {
+    // An AbortController is a stop button: stop.abort() cancels whatever was given stop.signal.
     const stop = new AbortController();
-    const slowTimer = setTimeout(() => setState({ status: "loading", isSlow: true }), SLOW_AFTER);
+    // Cleared below as soon as the load ends, so it can't replace a "ready" or "failed" state.
+    const slowTimer = setTimeout(
+      () => setState({ status: "loading", isSlow: true }),
+      SLOW_AFTER_MS,
+    );
 
     loadWithRetries(stop.signal)
       .then((gradeData) => setState({ status: "ready", gradeData }))
       .catch((error) => {
+        // We stopped this load ourselves (Try again started a new one), so it isn't a real failure.
         if (stop.signal.aborted) return;
         console.error("RowdySearch: couldn't load the professors.", error);
-        setState({ status: "failed", triedByHand: timesRetried > 0 });
+        setState({ status: "failed", triedByHand: tryAgainClicks > 0 });
       })
       .finally(() => clearTimeout(slowTimer));
 
+    // React runs this before it runs the effect again, so the old load is stopped first.
     return () => {
       stop.abort();
       clearTimeout(slowTimer);
     };
-  }, [timesRetried]);
+  }, [tryAgainClicks]);
 
-  function retry() {
+  function tryAgain() {
     setState({ status: "loading", isSlow: false });
-    setTimesRetried((count) => count + 1);
+    setTryAgainClicks((count) => count + 1);
   }
 
-  return { state, retry };
+  return { state, tryAgain };
 }
 
+// Up to three tries. The loop makes the first two, waiting after each one that fails.
 async function loadWithRetries(signal: AbortSignal): Promise<GradeData> {
-  for (let attempt = 0; ; attempt++) {
+  for (let retriesSoFar = 0; retriesSoFar < RETRY_DELAYS_MS.length; retriesSoFar++) {
     try {
       return await loadGradeData(signal);
     } catch (error) {
-      if (signal.aborted || attempt === RETRY_DELAYS.length) throw error;
-      console.warn(`RowdySearch: loading the professors failed, trying again (${attempt + 1} of ${RETRY_DELAYS.length}).`, error);
-      await wait(RETRY_DELAYS[attempt], signal);
+      if (signal.aborted) throw error; // stopped on purpose: don't try again
+      const tryNumber = `${retriesSoFar + 1} of ${RETRY_DELAYS_MS.length}`;
+      console.warn(
+        `RowdySearch: loading the professors failed, trying again (${tryNumber}).`,
+        error,
+      );
+      await wait(RETRY_DELAYS_MS[retriesSoFar], signal);
     }
   }
+  // The third and last try. If it fails too, the error goes to whoever called this.
+  return await loadGradeData(signal);
 }
 
 async function loadGradeData(signal: AbortSignal): Promise<GradeData> {
-  const response = await fetch(PROFESSORS_URL, { signal: AbortSignal.any([signal, AbortSignal.timeout(GIVE_UP_AFTER)]) });
+  // The download is cancelled when either thing happens: the load was stopped, or it took too long.
+  const tookTooLong = AbortSignal.timeout(GIVE_UP_AFTER_MS);
+  const stoppedOrTookTooLong = AbortSignal.any([signal, tookTooLong]);
+
+  const response = await fetch(PROFESSORS_URL, { signal: stoppedOrTookTooLong });
   if (!response.ok) throw new Error(`${PROFESSORS_URL} answered ${response.status}`);
 
   const professors = readProfessors(await response.json());
-  if (Object.keys(professors).length === 0) throw new Error(`${PROFESSORS_URL} has no professors in it`);
+  if (Object.keys(professors).length === 0) {
+    throw new Error(`${PROFESSORS_URL} has no professors in it`);
+  }
   return { professors, searchIndex: buildSearchIndex(professors) };
 }
 
+// Waits, but stops waiting (and throws) as soon as the load is stopped.
 function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
+  // resolve ends the wait normally. reject ends it with an error: signal.reason, the one abort()
+  // made.
   return new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, milliseconds);
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer);
-      reject(signal.reason);
-    }, { once: true });
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      },
+      { once: true },
+    );
   });
 }

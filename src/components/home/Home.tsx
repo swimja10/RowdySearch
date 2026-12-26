@@ -5,7 +5,9 @@ import { ShareCard } from "./ShareCard.tsx";
 export function Home() {
   return (
     <div className="flex flex-col gap-4">
-      <p className="py-4 text-center text-sm text-zinc-500">Search any professor, class, or subject.</p>
+      <p className="py-4 text-center text-sm text-zinc-500">
+        Search any professor, class, or subject.
+      </p>
       <ShareCard />
       <ReviewCard />
     </div>

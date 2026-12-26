@@ -1,7 +1,10 @@
-/* Only look for Tailwind classes in src/ (not in the built dist/ files or the data). */
+/* Only look for Tailwind classes in src/ (not in the built dist/ files or the data).
+   The path starts from this file's own folder, so "../src" (up one folder, then into src) is
+   src/ itself. */
 @import "tailwindcss" source("../src");
 
-/* The background is in index.html, so the sidebar is dark even before this file loads. */
+/* The background is in index.html (with body.see-through, which Analytical Mode switches on),
+   so the sidebar is dark even before this file loads. */
 body {
-  color: var(--color-zinc-100);
+  color: var(--color-zinc-100); /* a variable Tailwind defines for its zinc-100 color */
 }
