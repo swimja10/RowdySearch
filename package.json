@@ -7,13 +7,14 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test:search": "node --experimental-strip-types --no-warnings --test tests/search.test.ts",
+    "format": "prettier --write src site/src site/scripts site/astro.config.mjs vite.config.ts \"tests/**/*.ts\"",
+    "format:check": "prettier --check src site/src site/scripts site/astro.config.mjs vite.config.ts \"tests/**/*.ts\"",
+    "test:search": "node --experimental-strip-types --no-warnings --test tests/extension/search.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "animejs": "^4.5.0",
-    "fuse.js": "^7.5.0",
     "plotly.js-basic-dist": "^4.1.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -32,6 +33,8 @@
     "@vitejs/plugin-react": "^6.1.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "oxlint": "^1.81.0",
+    "prettier": "^3.10.1",
+    "prettier-plugin-astro": "^1.1.2",
     "typescript": "~6.0.2",
     "vite": "^8.3.0"
   }

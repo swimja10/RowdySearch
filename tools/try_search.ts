@@ -1,10 +1,10 @@
-// Try the searcher from the terminal:  node searcher.ts "Darrn Meritz WRC"
+// Try the searcher from the terminal:  node tools/try_search.ts "Darrn Meritz WRC"
 import { readFileSync } from "node:fs";
-import { buildSearchIndex, search } from "./src/searcher.ts";
-import { findCourse } from "./src/utils/courses.ts";
-import { readProfessors } from "./src/utils/gradeData.ts";
+import { buildSearchIndex, search } from "../src/searcher.ts";
+import { findCourse } from "../src/utils/courses.ts";
+import { readProfessors } from "../src/utils/gradeData.ts";
 
-const professors = readProfessors(JSON.parse(readFileSync("./data/professors.json", "utf8")));
+const professors = readProfessors(JSON.parse(readFileSync(new URL("../data/professors.json", import.meta.url), "utf8")));
 const index = buildSearchIndex(professors);
 
 const input = process.argv.slice(2).join(" ") || "Darrn Meritz WRC";

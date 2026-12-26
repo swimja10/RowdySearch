@@ -14,9 +14,9 @@
     "deploy": "npm run build && wrangler deploy && node scripts/indexnow.mjs",
     "indexnow": "node scripts/indexnow.mjs",
     "screenshots": "node scripts/prepare-screenshots.mjs",
-    "test:search": "node --test ../tests/site_search.test.ts",
-    "test:compare": "node --test ../tests/site_compare.test.ts",
-    "test:indexnow": "node --test ../tests/site_indexnow.test.ts"
+    "test:search": "node --test ../tests/site/site_search.test.ts",
+    "test:compare": "node --test ../tests/site/site_compare.test.ts",
+    "test:indexnow": "node --test ../tests/site/site_indexnow.test.ts"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",

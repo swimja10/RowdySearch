@@ -3,6 +3,6 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true
   },
-  "include": [".astro/types.d.ts", "src", "../src/utils", "../src/searcher.ts"],
+  "include": [".astro/types.d.ts", "src", "../src/utils", "../src/searcher.ts", "../src/plotly-basic.d.ts"],
   "exclude": ["dist"]
 }

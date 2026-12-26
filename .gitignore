@@ -32,3 +32,18 @@ venv/
 *.njsproj
 *.sln
 *.sw?
+
+# Claude stuff
+.claude/
+
+# Files Python and pytest write while running.
+__pycache__/
+.pytest_cache/
+
+# The signed-in browser for UTSA's sites (tools/real_site_browser.py) and saved registration pages.
+# They hold personal details and must never be committed. The browser's folder is kept outside
+# this repository (~/.rowdysearch); these lines are a second guard in case one is ever put here.
+.rowdysearch/
+utsa-browser/
+REGISTRATION PAGES/
+

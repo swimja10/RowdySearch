@@ -1,0 +1,6 @@
+dist
+site/dist
+site/.astro
+site/.wrangler
+node_modules
+data

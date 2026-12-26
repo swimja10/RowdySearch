@@ -275,21 +275,21 @@ class Answers:
 
 def check_pipeline(data, problems):
     raw = ROOT / "data/raw_data"
-    renumbered = {"CS 1714": "CS 2713"}  # combine_data.py's RENUMBERED
 
     def rows(file):
         for name, info in json.loads((raw / file).read_text(encoding="utf-8")).items():
             for course, details in info["courses"].items():
                 for section in details["sections"]:
-                    yield name, renumbered.get(course, course), section
+                    yield name, course, section
 
     combined = {}
     for professor in data.values():
         for code, course in professor["courses"].items():
             for term, sections in course["semesters"].items():
                 for section in sections:
-                    key = (code, term, section["section"])
-                    if key in combined:
+                    # The code it was taught under. A course that became two has the section in both.
+                    key = (section.get("oldCode", code), term, section["section"])
+                    if key in combined and combined[key] != section:
                         problems.append(f"pipeline: {key} appears twice in professors.json")
                     combined[key] = section
 
