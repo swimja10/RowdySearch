@@ -72,7 +72,7 @@ In the sidebar or in Analytical Mode, type a search and press **Enter**:
 | Search | Our own typo-tolerant search engine (`src/searcher.ts`) |
 | Grade data | Official UTSA grade distributions, obtained straight from the university through a public records request |
 | Syllabi, evaluations, and reviews | Simple Syllabus, Bluebook, and Rate My Professors, gathered with the collectors in `pipeline/collectors/` |
-| Data pipeline | Python (`pipeline/combine_data.py`) merges all four sources into one file |
+| Data pipeline | Python (`pipeline/combine_data.py`) merges the grades, evaluations, syllabi, and reviews, and adds the catalog and the college directories |
 
 ### Where the grade data comes from
 
@@ -172,13 +172,13 @@ The chaos test, in the spirit of Netflix's Chaos Monkey: it runs the built sideb
 ### Updating the data
 
 1. For new semesters of grades, file a new public records request with UTSA (through the online portal on [utsa.edu/openrecords](https://www.utsa.edu/openrecords/), by email to PublicInfo@utsa.edu, or by mail to the Office of Legal Affairs) and add the spreadsheets they send to `data/grade_spreadsheets/`.
-2. Run `python3 pipeline/run_collectors.py` to collect the UTSA catalog, the college directories, grades, Rate My Professors, Simple Syllabus, and Bluebook into `data/raw_data/`.
-3. Run `python3 pipeline/combine_data.py` to rebuild `data/professors.json`. It also writes `data/same_name_report.md`, a list of names that may be two different professors.
+2. Run `python3 pipeline/run_collectors.py` to collect the UTSA catalog, the college directories, grades, Rate My Professors, Simple Syllabus, and Bluebook into `data/raw_data/`. It then combines them, so step 3 is only for running that part again.
+3. Run `python3 pipeline/combine_data.py` to rebuild `data/professors.json` and `data/combined_data.json`. It also writes `data/same_name_report.md`, a list of names that may be two different professors.
 4. Look over that report. If a name really is two people, add it to `data/professor_splits.json` (the report shows what to paste) and run `pipeline/combine_data.py` again.
-5. If the run says there are syllabi to read, run `python3 -m collectors.syllabus_emails` from the `pipeline` folder, then `combine_data.py` again. The professors it still can't match to the college directories are in `data/unsure_matches.md`: settle each one in `pipeline/matched_names.py`.
+5. If the run says there are syllabi to read, run `python3 -m collectors.syllabus_emails` from the `pipeline` folder, then `combine_data.py` again. The professors it still can't match to the college directories are in `data/unsure_matches.md`: settle each one in `pipeline/combine/matched_names.py`.
 6. Reload the extension. (No build needed: the sidebar reads the data file directly.)
 
-`combine_data.py` gives every professor a department from the grade spreadsheets, and gives a course its full title when the spreadsheets cut it off ("Quantitative Analysis for Acc" becomes "Quantitative Analysis for Accountants"). `tests/pipeline/` checks both: `.venv/bin/python -m pytest tests/pipeline`.
+`tests/pipeline/` checks the collectors and `combine_data.py` without going online: `.venv/bin/python -m pytest tests/pipeline`. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the pipeline joins its sources.
 
 ### How it fits together
 
@@ -217,28 +217,51 @@ RowdyLookup
 ├── tsconfig.node.json
 ├── requirements.txt   (Python packages for the pipeline and the tests)
 ├── pipeline   (the Python that makes the data)
-│   ├── run_collectors.py   (runs every data collector)
-│   ├── combine_data.py   (merges what they collected into data/professors.json)
-│   ├── course_titles.py   (picks each course's full title)
-│   ├── departments.py   (writes department names out in full)
-│   ├── professor_names.py   (matches one professor's name across sources)
-│   ├── same_names.py   (writes the report of names that may be two people)
-│   └── collectors
-│       ├── blue_book.py
-│       ├── common_format.py
-│       ├── grade_distribution.py
-│       ├── rmp.py
-│       └── simple_syllabus.py
+│   ├── run_collectors.py   (runs the whole pipeline)
+│   ├── combine_data.py   (merges what the collectors saved into data/professors.json)
+│   ├── collectors   (one file for each source)
+│   │   ├── blue_book.py
+│   │   ├── catalog.py
+│   │   ├── catalog_types.py
+│   │   ├── common_format.py
+│   │   ├── directory.py
+│   │   ├── grade_distribution.py
+│   │   ├── must_find.py
+│   │   ├── professors.py
+│   │   ├── rmp.py
+│   │   ├── simple_syllabus.py
+│   │   └── syllabus_emails.py
+│   └── combine   (the parts of combine_data.py)
+│       ├── build_professors.py
+│       ├── catalog_courses.py
+│       ├── course_codes.py
+│       ├── course_titles.py
+│       ├── departments.py
+│       ├── files.py
+│       ├── match_people.py
+│       ├── matched_names.py
+│       ├── old_codes.py
+│       ├── professor_homes.py
+│       ├── professor_names.py
+│       ├── same_names.py
+│       ├── schemas.py
+│       └── summary.py
 ├── data
 │   ├── professors.json   (what the sidebar and the website read)
+│   ├── combined_data.json   (the professors, with the catalog's courses and colleges)
 │   ├── professor_splits.json   (names confirmed to be two people, written by hand)
-│   ├── same_name_report.md   (written by combine_data.py)
+│   ├── same_name_report.md   (names that may be two people)
+│   ├── unsure_matches.md   (professors to match to the directory by hand)
+│   ├── syllabi_to_read.json   (syllabi whose emails are still needed)
 │   ├── grade_spreadsheets   (UTSA's grade distribution spreadsheets)
 │   └── raw_data   (what each collector saved)
 │       ├── bluebook_data.json
+│       ├── catalog_data.json
+│       ├── directory_data.json
 │       ├── grade_distribution_data.json
 │       ├── rmp_data.json
-│       └── simple_syllabus_data.json
+│       ├── simple_syllabus_data.json
+│       └── syllabus_emails.json
 ├── tools
 │   └── try_search.ts   (try the search from the terminal)
 ├── site   (the website, rowdysearch.com)
@@ -263,7 +286,7 @@ RowdyLookup
 │       ├── icon-32.png
 │       └── icon-48.png
 ├── tests
-│   ├── pipeline   (test_combine_data.py, test_simple_syllabus.py)
+│   ├── pipeline   (the pipeline's tests, and the saved pages they use)
 │   ├── extension   (chaos.py, accuracy.py, search.test.ts)
 │   └── site   (site_chaos.py, site_accuracy.py, and the site's .test.ts files)
 └── src
