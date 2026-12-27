@@ -37,6 +37,7 @@ export function MedianChart({ seriesData }: MedianChartProps) {
       y: bars.map((bar) => gradePosition(bar.median)),
       text: bars.map((bar) => bar.median),
       textposition: "outside",
+      cliponaxis: false,
       textfont: { color: "#f4f4f5", size: 15 }, // Tailwind's zinc-100, the color of the page's text
       marker: { color: bars.map((bar) => bar.series.color) },
       // %{x} and %{text} are this bar's name and grade. The empty <extra> hides the second

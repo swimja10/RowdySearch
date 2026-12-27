@@ -1,6 +1,6 @@
 # RowdySearch Privacy Policy
 
-Last updated: October 21, 2026
+Last updated: December 26, 2026
 
 RowdySearch is a Chrome extension that shows UTSA professor information (past syllabi, Bluebook course evaluations, Rate My Professors ratings, and historical grade distributions) while you register for classes. It is not affiliated with or endorsed by UTSA, Rate My Professors, or Simple Syllabus.
 
@@ -8,7 +8,7 @@ RowdySearch is a Chrome extension that shows UTSA professor information (past sy
 
 On UTSA's Schedule Planner and Registration pages, RowdySearch reads the class tables shown on the page (course, section, instructor, CRN, and term) so it knows which professor to look up. On the Registration page it makes one request to UTSA's own registration system to get a section's instructor name, because that table does not show it.
 
-If you click the RowdySearch toolbar icon on another website, the extension adds its lookup sidebar to that tab. It does not read or use that page's content.
+If you click the RowdySearch toolbar icon on another website, the extension adds its lookup sidebar to that tab. There it only checks whether the page has a class table. It does not save or send anything from that page.
 
 ## What RowdySearch collects
 

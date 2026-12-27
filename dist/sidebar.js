@@ -2493,6 +2493,7 @@ function MedianChart(t0) {
 			y: t3,
 			text: t4,
 			textposition: "outside",
+			cliponaxis: false,
 			textfont: t6,
 			marker: t7,
 			hovertemplate: "%{x}<br>Median Grade %{text}<extra></extra>"
